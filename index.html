@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v160
+              v161
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -494,6 +494,9 @@
             <button id="viewPostSectionBracketBtn" onclick="setScheduleView('postSectionBracket')" class="px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
               <i class="ph-bold ph-trophy"></i> Post Section Play Knockout Brackets
             </button>
+            <button id="viewTieBreakResultsBtn" onclick="setScheduleView('tieBreakResults')" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200">
+              Tie Break Results
+            </button>
           </div>
           <span id="activeModeBadge" class="text-xs px-3 py-1 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-200">
             Optimize Teams Active
@@ -616,6 +619,9 @@
       <div id="sectionPlayScorecardsContainer" class="hidden space-y-3">
         <!-- Dynamically Generated Section Play Team Scorecards -->
       </div>
+
+      <!-- Tie Break Results Container -->
+      <div id="tieBreakResultsContainer" class="hidden"></div>
     </section>
 
     <!-- Master Roster Section -->
@@ -717,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 160 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 161 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -788,7 +794,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v160';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v161';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -839,7 +845,7 @@
       head_to_head_winner: { id: 'head_to_head_winner', label: 'If all tied teams have met, winner bias.' },
       winning_ends: { id: 'winning_ends', label: 'Winning ENDS' },
       points_for: { id: 'points_for', label: 'Points for' },
-      one_end_play_off: { id: 'one_end_play_off', label: 'A one end Play Off' }
+      one_end_play_off: { id: 'one_end_play_off', label: 'A 1 End Play Off' }
     };
 
     function normalizeTieBreakPriorityOrder(order) {
@@ -1010,15 +1016,16 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 160,
+          version: 161,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
           masterRoster: masterRoster,
           minVisibleRosterRows: minVisibleRosterRows,
-          matchResultStore: matchResultStore,
-          modeScorecardStore: modeScorecardStore
-        };
+        winning_ends: { id: 'winning_ends', label: 'Winning ENDS' },
+        points_for: { id: 'points_for', label: 'Points for' },
+        one_end_play_off: { id: 'one_end_play_off', label: 'A one end Play Off' }
+      };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch (err) {
         console.warn('LocalStorage save failed:', err);
@@ -1378,11 +1385,15 @@
       const btnSectionPlay = document.getElementById('viewSectionPlayBtn');
       const btnSectionPlayScorecard = document.getElementById('viewSectionPlayScorecardBtn');
       const btnPostSectionBracket = document.getElementById('viewPostSectionBracketBtn');
+      const btnTieBreakResults = document.getElementById('viewTieBreakResultsBtn');
+      const tieBreakResultsContainer = document.getElementById('tieBreakResultsContainer');
 
       const isRoundRobin = (state.selectedTournamentFormat === 'roundRobin');
       const inactiveBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
       const activeBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
       const lockedBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400 opacity-50 cursor-not-allowed';
+      const tieBreakBtnInactiveClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
+      const tieBreakBtnActiveClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-200 text-orange-950 border border-orange-400 shadow-xs';
 
       if (btnTabs) {
         btnTabs.disabled = !isRoundRobin;
@@ -1397,6 +1408,7 @@
       if (btnSectionPlay) btnSectionPlay.className = (mode === 'sectionPlay') ? activeBtnClass : inactiveBtnClass;
       if (btnSectionPlayScorecard) btnSectionPlayScorecard.className = (mode === 'sectionPlayScorecard') ? activeBtnClass : inactiveBtnClass;
       if (btnPostSectionBracket) btnPostSectionBracket.className = (mode === 'postSectionBracket') ? activeBtnClass : inactiveBtnClass;
+      if (btnTieBreakResults) btnTieBreakResults.className = (mode === 'tieBreakResults') ? tieBreakBtnActiveClass : tieBreakBtnInactiveClass;
 
       if (matrix) matrix.classList.add('hidden');
       if (cards) cards.classList.add('hidden');
@@ -1404,6 +1416,7 @@
       if (bracket) bracket.classList.add('hidden');
       if (sectionPlay) sectionPlay.classList.add('hidden');
       if (modeScorecards) modeScorecards.classList.add('hidden');
+      if (tieBreakResultsContainer) tieBreakResultsContainer.classList.add('hidden');
 
       if (mode === 'matrix') {
         renderScheduleMatrix();
@@ -1420,6 +1433,8 @@
       } else if (mode === 'sectionPlay') {
         renderSectionPlayView();
         if (sectionPlay) sectionPlay.classList.remove('hidden');
+      } else if (mode === 'tieBreakResults') {
+        if (tieBreakResultsContainer) tieBreakResultsContainer.classList.remove('hidden');
       } else {
         if (cards) cards.classList.remove('hidden');
       }
@@ -1668,7 +1683,7 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 160,
+        version: 161,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
@@ -3367,7 +3382,7 @@
               const mB = waveMatches[idxB];
               const histA = (mA.teamA.isBye ? 0 : Object.keys(teamRinkUsageHistory[mA.teamA.label]).length) +
                             (mA.teamB.isBye ? 0 : Object.keys(teamRinkUsageHistory[mA.teamB.label]).length);
-              const histB = (mB.teamA.isBye ? 0 : Object.keys(teamRinkUsageHistory[mB.teamB.label]).length) +
+              const histB = (mB.teamA.isBye ? 0 : Object.keys(teamRinkUsageHistory[mB.teamA.label]).length) +
                             (mB.teamB.isBye ? 0 : Object.keys(teamRinkUsageHistory[mB.teamB.label]).length);
               if (histB !== histA) return histB - histA;
               return idxA - idxB;
@@ -4248,6 +4263,7 @@
       const teams = calculateSectionPlayTeams();
       if (teams.length < 2) {
         activeTieBreakSignature = '';
+        lastDismissedTieBreakSignature = '';
         modal.classList.add('hidden');
         return;
       }
@@ -4261,7 +4277,7 @@
       const sectionsStandings = getSectionPlayStandingsBySection();
       const priorityOrder = getActiveTieBreakOrder();
       const lastItemKey = priorityOrder[priorityOrder.length - 1] || 'one_end_play_off';
-      const lastItemLabel = (TIE_BREAK_ITEMS[lastItemKey] && TIE_BREAK_ITEMS[lastItemKey].label) || 'A one end Play Off';
+      const lastItemLabel = (TIE_BREAK_ITEMS[lastItemKey] && TIE_BREAK_ITEMS[lastItemKey].label) || 'A 1 End Play Off';
 
       const tieBreakMessages = [];
       const signatureParts = [];
@@ -4722,85 +4738,17 @@
           const exactQ = totalBowlers / targetSize;
           const res = buildTeamsWithRule1C(exactQ);
           if (res) {
-            return { ...res, ruleUsed: 'Rule 1' };
+            return { ...res, ruleUsed: 'Rule 1B (Exact Fit)' };
           }
         }
         return applyRule1D();
       } else {
-        const rawRatio = totalBowlers / targetSize;
-        const standardQ = Math.max(2, Math.round(rawRatio));
-        const res1C = buildTeamsWithRule1C(standardQ);
-
-        if (res1C && res1C.adjustedTeamsCount <= 1) {
-          return { ...res1C, ruleUsed: 'Rule 1C' };
+        const res = buildTeamsWithRule1C(Math.max(2, Math.round(totalBowlers / targetSize)));
+        if (res && res.adjustedTeamsCount <= 2) {
+          return { ...res, ruleUsed: 'Rule 1C (Optimize)' };
         }
         return applyRule1D();
       }
-    }
-
-    function getPostSectionQualifyingTeams() {
-      const sectionTeamsList = calculateSectionPlayTeams();
-      const allTeamsCount = sectionTeamsList.length;
-      if (allTeamsCount === 0) return [];
-
-      const sectionSize = resolveEffectiveSectionSize(allTeamsCount);
-      const qualMap = { top1: 1, top2: 2, top3: 3, top4: 4 };
-      const qualCount = Math.min(sectionSize, qualMap[state.selectedSectionQualifying] || 2);
-      const numSections = Math.max(1, Math.ceil(allTeamsCount / sectionSize));
-      const { targetTotalSpots, perSectionSpots } = calculateAdjustedSectionQualifyingSpots(allTeamsCount, numSections, qualCount);
-
-      const sectionsStandings = getSectionPlayStandingsBySection();
-      const qualifiers = [];
-      const nonQualifiers = [];
-      const perSectionQualifiers = [];
-
-      for (let s = 0; s < numSections; s++) {
-        const secLetter = String.fromCharCode(65 + s);
-        const spots = perSectionSpots[s] || 0;
-        const secData = sectionsStandings[s];
-        const rankedEntries = secData ? secData.rankedTeams : [];
-        const secQuals = [];
-
-        rankedEntries.forEach((entry, rankIdx) => {
-          const teamWithSec = {
-            ...entry.team,
-            sectionLabel: `Sec ${secLetter} #${rankIdx + 1}`
-          };
-          if (rankIdx < spots) {
-            qualifiers.push(teamWithSec);
-            secQuals.push(teamWithSec);
-          } else {
-            nonQualifiers.push(teamWithSec);
-          }
-        });
-        perSectionQualifiers.push(secQuals);
-      }
-
-      if (state.selectedSectionBracketTransition === 'seeded' && perSectionQualifiers.length > 1) {
-        const seededOrder = [];
-        let rankCursor = 0;
-        while (seededOrder.length < qualifiers.length) {
-          let addedInPass = false;
-          for (let s = 0; s < perSectionQualifiers.length; s++) {
-            const candidate = perSectionQualifiers[s][rankCursor];
-            if (candidate && !seededOrder.some(q => q.label === candidate.label)) {
-              seededOrder.push(candidate);
-              addedInPass = true;
-              if (seededOrder.length >= qualifiers.length) break;
-            }
-          }
-          if (!addedInPass) break;
-          rankCursor++;
-        }
-        qualifiers.splice(0, qualifiers.length, ...seededOrder);
-      }
-
-      for (const nq of nonQualifiers) {
-        if (qualifiers.length >= targetTotalSpots) break;
-        qualifiers.push(nq);
-      }
-
-      return qualifiers.slice(0, targetTotalSpots);
     }
 
     function syncBracketScroll(source) {
@@ -4815,88 +4763,137 @@
       }
     }
 
-    function updateBracketTopScrollbar() {
+    function updateBracketTopScrollbarWidth() {
       const topBar = document.getElementById('bracketTopScrollbar');
       const topInner = document.getElementById('bracketTopScrollbarInner');
       const bottomBar = document.getElementById('bracketTreeContent');
       if (!topBar || !topInner || !bottomBar) return;
 
       const contentWidth = bottomBar.scrollWidth;
-      const clientWidth = bottomBar.clientWidth;
       topInner.style.width = `${contentWidth}px`;
-      topBar.scrollLeft = bottomBar.scrollLeft;
-
-      if (contentWidth > clientWidth + 1) {
+      if (contentWidth > bottomBar.clientWidth + 2) {
         topBar.classList.remove('hidden');
       } else {
         topBar.classList.add('hidden');
       }
+      topBar.scrollLeft = bottomBar.scrollLeft;
     }
 
     function renderKnockoutBracketView(mode) {
       const container = document.getElementById('bracketTreeContent');
-      const badge = document.getElementById('bracketSystemBadge');
       const heading = document.getElementById('bracketTitleHeading');
+      const badge = document.getElementById('bracketSystemBadge');
       if (!container) return;
 
       container.innerHTML = '';
 
-      let teams;
+      let teams = [];
+      let isPostSection = false;
       let ruleAppliedText = '';
+      let sectionCount = 1;
+      let resolvedSectionSize = 4;
+
       if (mode === 'postSectionBracket') {
-        teams = getPostSectionQualifyingTeams();
-        const isSeededTransition = (state.selectedSectionBracketTransition === 'seeded');
-        ruleAppliedText = isSeededTransition ? 'Seeded Section Qualifiers' : 'Random Section Qualifiers';
+        isPostSection = true;
+        const sectionTeamsList = calculateSectionPlayTeams();
+        const allTeamsCount = sectionTeamsList.length;
+        const isBestMatch = (state.selectedSectionSize === 'bestMatch' || !state.selectedSectionSize);
+        resolvedSectionSize = resolveEffectiveSectionSize(allTeamsCount);
+        const qualMap = { top1: 1, top2: 2, top3: 3, top4: 4 };
+        const qualCount = Math.min(resolvedSectionSize, qualMap[state.selectedSectionQualifying] || 2);
+        sectionCount = Math.max(1, Math.ceil(allTeamsCount / resolvedSectionSize));
+        const { targetTotalSpots, perSectionSpots } = calculateAdjustedSectionQualifyingSpots(allTeamsCount, sectionCount, qualCount);
+
+        const sectionsStandings = getSectionPlayStandingsBySection();
+        const qualifiers = [];
+        const baseSectionSize = Math.floor(allTeamsCount / sectionCount);
+        const extraTeams = allTeamsCount % sectionCount;
+        let cursor = 0;
+
+        for (let s = 0; s < sectionCount; s++) {
+          const sectionLetter = String.fromCharCode(65 + s);
+          const countForThisSection = baseSectionSize + (s < extraTeams ? 1 : 0);
+          const secTeams = sectionTeamsList.slice(cursor, cursor + countForThisSection);
+          cursor += countForThisSection;
+          const spotsInSec = perSectionSpots[s] || 0;
+          const secStanding = sectionsStandings[s];
+          const rankedEntries = secStanding ? secStanding.rankedTeams : [];
+          const hasAnyResult = rankedEntries.some(e => e.matchPts > 0 || e.wins > 0 || e.draws > 0 || e.losses > 0 || e.ptsFor > 0 || e.ptsAgainst > 0 || e.endsWon > 0);
+
+          for (let q = 0; q < spotsInSec; q++) {
+            const rankedEntry = rankedEntries[q];
+            const t = (hasAnyResult && rankedEntry) ? rankedEntry.team : secTeams[q];
+            if (t) {
+              qualifiers.push({
+                ...t,
+                sectionLetter,
+                seedRank: q + 1,
+                displayLabel: `${t.label} (Sec ${sectionLetter} #${q + 1})`
+              });
+            }
+          }
+        }
+
+        if (state.selectedSectionBracketTransition === 'seeded' && qualifiers.length > 1) {
+          qualifiers.sort((a, b) => {
+            if (a.seedRank !== b.seedRank) return a.seedRank - b.seedRank;
+            return a.sectionLetter.localeCompare(b.sectionLetter);
+          });
+        }
+
+        teams = qualifiers;
+        const sizeDisplay = isBestMatch ? `Best Match (${resolvedSectionSize})` : `${resolvedSectionSize}`;
+        ruleAppliedText = `Section Size: ${sizeDisplay} • ${targetTotalSpots} Qualifiers`;
       } else {
         const distResult = calculateKnockoutTeamDistribution();
         teams = distResult.teams;
         ruleAppliedText = distResult.ruleUsed;
       }
 
-      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-      const totalTeamBowls = format.targetTeamSize * format.bowlsPerPlayer;
-      const standardTeamSize = format.targetTeamSize;
-
       if (teams.length < 2) {
         container.innerHTML = `<div class="p-6 text-center text-slate-400 italic">At least 2 teams are required to build a knockout bracket.</div>`;
-        updateBracketTopScrollbar();
+        updateBracketTopScrollbarWidth();
         return;
       }
 
       let bracketSize = 2;
-      while (bracketSize < teams.length) bracketSize *= 2;
+      while (bracketSize < teams.length) {
+        bracketSize *= 2;
+      }
       const totalRounds = Math.ceil(Math.log2(bracketSize));
 
-      const isDoubleLifePlate = (mode === 'doubleLifeBracket');
-      const isDoubleLifeWinningLoser = (mode === 'doubleLifeWinningLoser');
+      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
+      const totalTeamBowls = format.targetTeamSize * format.bowlsPerPlayer;
+
+      const isDoubleLifePlate = (mode === 'doubleLifeBracket') || (!isPostSection && state.selectedLifeSystem === 'doubleLifePlate');
+      const isDoubleLifeWinningLoser = (mode === 'doubleLifeWinningLoser') || (!isPostSection && state.selectedLifeSystem === 'doubleLife');
       const isAnyDoubleLife = isDoubleLifePlate || isDoubleLifeWinningLoser;
       const keepBothLivesInFinal = (state.selectedFinalLives !== 'resetToOneLife');
 
       if (heading) {
-        if (mode === 'postSectionBracket') {
-          heading.innerText = 'Post Section Play Knockout Brackets Tree';
-        } else if (isDoubleLifePlate) {
-          heading.innerText = 'Knockout Brackets Double Life (losers go to a plate round)';
+        if (isPostSection) {
+          heading.innerText = `Post Section Play Knockout Brackets (${teams.length} Qualifiers)`;
         } else if (isDoubleLifeWinningLoser) {
-          heading.innerText = 'Knockout Brackets Double Life (winning loser returns to final)';
+          heading.innerText = `${teams.length}-Team Knockout Bracket Tree (Double Life - Winning Loser Final)`;
+        } else if (isDoubleLifePlate) {
+          heading.innerText = `${teams.length}-Team Knockout Bracket Tree (Double Life - Plate Round)`;
         } else {
-          heading.innerText = 'Knockout Bracket Tree';
+          heading.innerText = `${teams.length}-Team Knockout Bracket Tree`;
         }
       }
 
       if (badge) {
-        if (mode === 'postSectionBracket') {
-          badge.innerText = `Post-Section Bracket (${teams.length} Qualifiers) • ${ruleAppliedText} • ${totalTeamBowls} Bowls/Team`;
-          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
-        } else if (isDoubleLifePlate) {
-          badge.innerText = `Double Life • Plate Bracket • ${ruleAppliedText} • ${totalTeamBowls} Bowls/Team`;
-          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
-        } else if (isDoubleLifeWinningLoser) {
-          const finalRuleLabel = keepBothLivesInFinal ? '2-Game Final if 1st Loss' : '1-Game Final';
-          badge.innerText = `Double Life • Winning Loser Returns (${finalRuleLabel}) • ${ruleAppliedText} • ${totalTeamBowls} Bowls/Team`;
+        if (isPostSection) {
+          badge.innerText = `${ruleAppliedText} • ${totalTeamBowls} Bowls/Team`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300';
+        } else if (isDoubleLifeWinningLoser) {
+          badge.innerText = `Double Life (Winners Final & Grand Final) • ${ruleAppliedText} (${teams.length} Teams)`;
+          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
+        } else if (isDoubleLifePlate) {
+          badge.innerText = `Double Life (Losers to Plate) • ${ruleAppliedText} (${teams.length} Teams)`;
+          badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
         } else {
-          badge.innerText = `Single Life Elimination • ${ruleAppliedText} • ${totalTeamBowls} Bowls/Team`;
+          badge.innerText = `Single Life Elimination • ${ruleAppliedText} (${teams.length} Teams)`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
         }
       }
@@ -4907,246 +4904,316 @@
         return teamIdx < teams.length ? teams[teamIdx] : { label: 'BYE', isBye: true };
       });
 
-      const formatTeamBadge = (slot, isTopSlot = true) => {
-        if (!slot || slot.isBye) {
-          return `<div class="px-2.5 py-1.5 text-xs font-semibold text-slate-400 italic bg-slate-50/80 ${isTopSlot ? 'border-b border-slate-200' : ''}">BYE</div>`;
-        }
-        const tIdx = parseTeamIndexFromLabel(slot.label);
-        const skipName = masterRoster[tIdx] && masterRoster[tIdx][0] ? masterRoster[tIdx][0].trim() : '';
-        const skipHtml = skipName ? `<span class="text-purple-700 font-bold text-[10px] ml-1">(${skipName.toUpperCase()})</span>` : '';
-        const bowlsSub = slot.bowlDist ? `<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded ml-1">${slot.bowlDist.totalTeamBowls}b</span>` : '';
-
-        let adjustmentPill = '';
-        if (slot.playerCount !== undefined && slot.playerCount !== standardTeamSize) {
-          const diff = slot.playerCount - standardTeamSize;
-          const adjText = diff > 0
-            ? `Added ${diff} bowler${diff === 1 ? '' : 's'}!`
-            : `Removed ${Math.abs(diff)} bowler${Math.abs(diff) === 1 ? '' : 's'}!`;
-          adjustmentPill = `<span class="text-[10px] font-bold text-blue-700 bg-blue-100/90 border border-blue-200 px-1.5 py-0.5 rounded ml-1">${adjText}</span>`;
-        }
-
-        return `
-          <div class="px-2.5 py-1.5 text-xs font-extrabold text-slate-900 bg-white flex items-center justify-between gap-1 ${isTopSlot ? 'border-b border-slate-200' : ''}">
-            <span class="truncate">${slot.label}${skipHtml}</span>
-            <span class="flex items-center flex-shrink-0">${adjustmentPill}${bowlsSub}</span>
-          </div>
-        `;
-      };
-
-      const getWinnersRoundTitle = (r) => {
-        if (r === totalRounds) return isDoubleLifeWinningLoser ? 'Winners Final' : 'Grand Final';
-        if (r === totalRounds - 1) return 'Semi-Final';
-        if (r === totalRounds - 2) return 'Quarter-Final';
-        return `Round ${r}`;
-      };
-
-      let winnersColumnsHTML = '';
-      let currentMatchCount = bracketSize / 2;
-
-      for (let r = 0; r < totalRounds; r++) {
-        const roundTitle = getWinnersRoundTitle(r + 1);
-        let matchesHTML = '';
-
-        for (let m = 0; m < currentMatchCount; m++) {
-          let slotAHTML, slotBHTML;
-          if (r === 0) {
-            slotAHTML = formatTeamBadge(seededSlots[m * 2], true);
-            slotBHTML = formatTeamBadge(seededSlots[m * 2 + 1], false);
-          } else {
-            const prevRoundNum = r;
-            const prevMatchA = (m * 2) + 1;
-            const prevMatchB = (m * 2) + 2;
-            slotAHTML = `<div class="px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 bg-slate-50/70 border-b border-slate-200">Winner of R${prevRoundNum}-M${prevMatchA}</div>`;
-            slotBHTML = `<div class="px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 bg-slate-50/70">Winner of R${prevRoundNum}-M${prevMatchB}</div>`;
-          }
-
-          const loserDestTag = isDoubleLifePlate
-            ? `<span class="text-[9px] font-bold text-purple-700 bg-purple-100 px-1.5 py-0.5 rounded">Loser → Plate</span>`
-            : (isDoubleLifeWinningLoser
-              ? `<span class="text-[9px] font-bold text-indigo-700 bg-indigo-100 px-1.5 py-0.5 rounded">Loser → Life #2</span>`
-              : `<span class="text-[9px] font-bold text-slate-400">R${r + 1}-M${m + 1}</span>`);
-
-          matchesHTML += `
-            <div class="relative flex items-center my-2">
-              <div class="w-56 rounded-xl border border-slate-300 bg-white shadow-xs overflow-hidden">
-                <div class="bg-slate-100 px-2.5 py-1 text-[10px] font-bold text-slate-600 flex items-center justify-between border-b border-slate-200">
-                  <span>Match #${m + 1}</span>
-                  ${loserDestTag}
-                </div>
-                ${slotAHTML}
-                ${slotBHTML}
-              </div>
-              ${r < totalRounds - 1 ? `<div class="w-6 h-0.5 bg-slate-300"></div>` : ''}
+      function renderTeamSlotHTML(teamObj, isBye) {
+        if (isBye) {
+          return `
+            <div class="px-2.5 py-1.5 bg-amber-50/80 text-amber-800 italic text-[11px] font-semibold flex items-center justify-between">
+              <span>BYE</span>
+              <span class="text-[9px] uppercase tracking-wider bg-amber-200/70 text-amber-900 px-1.5 py-0.2 rounded font-bold">Auto-Advance</span>
             </div>
           `;
         }
-
-        winnersColumnsHTML += `
-          <div class="flex flex-col justify-around min-w-[248px] px-2">
-            <div class="text-center text-xs font-extrabold uppercase tracking-wider text-bowls-800 bg-emerald-50 border border-emerald-200 rounded-lg py-1.5 mb-3">
-              ${roundTitle}
-            </div>
-            <div class="flex flex-col justify-around flex-1">
-              ${matchesHTML}
-            </div>
+        const labelText = teamObj.displayLabel || teamObj.label;
+        const bowlsBreakdown = teamObj.bowlDist ? `${teamObj.bowlDist.totalTeamBowls} (${teamObj.bowlDist.perPlayerBowls.join('/')})` : `${totalTeamBowls}`;
+        return `
+          <div class="px-2.5 py-1.5 bg-white text-slate-900 text-xs font-bold flex items-center justify-between">
+            <span class="truncate">${labelText}</span>
+            <span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.2 rounded ml-1 flex-shrink-0">${bowlsBreakdown}</span>
           </div>
         `;
-
-        currentMatchCount /= 2;
       }
 
-      if (isDoubleLifeWinningLoser) {
-        const losersRoundsCount = totalRounds <= 1 ? 1 : 2 * (totalRounds - 1);
-        let losersMatchesHTML = '';
-        let elimMatchCount = Math.max(1, bracketSize / 4);
+      function buildSingleEliminationTreeHTML(treeTitle, roundsCount, isPlateTree = false) {
+        const getRoundName = (r) => {
+          if (r === roundsCount) return isPlateTree ? 'Plate Final' : 'Grand Final';
+          if (r === roundsCount - 1) return isPlateTree ? 'Plate Semi-Final' : 'Semi-Final';
+          if (r === roundsCount - 2) return isPlateTree ? 'Plate Quarter-Final' : 'Quarter-Final';
+          return isPlateTree ? `Plate R${r}` : `Round ${r}`;
+        };
 
-        for (let lr = 1; lr <= losersRoundsCount; lr++) {
-          const isFinalElim = (lr === losersRoundsCount);
-          const elimTitle = isFinalElim ? 'Life #2 Final' : `Elimination R${lr}`;
-          let colCards = '';
+        let columnsHTML = '';
+        let currentMatchCount = bracketSize / 2;
 
-          for (let em = 1; em <= elimMatchCount; em++) {
-            colCards += `
-              <div class="w-56 rounded-xl border border-indigo-200 bg-white shadow-2xs overflow-hidden my-1.5">
-                <div class="bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-800 border-b border-indigo-100 flex items-center justify-between">
-                  <span>${elimTitle} #${em}</span>
-                  <span class="text-[9px] text-indigo-600">2nd Loss Out</span>
+        for (let r = 0; r < roundsCount; r++) {
+          const roundName = getRoundName(r + 1);
+          let matchesHTML = '';
+
+          for (let m = 0; m < currentMatchCount; m++) {
+            const matchNum = m + 1;
+            const matchId = isPlateTree ? `P-R${r + 1}-M${matchNum}` : `R${r + 1}-M${matchNum}`;
+
+            let topSlotHTML = '';
+            let bottomSlotHTML = '';
+
+            if (r === 0 && !isPlateTree) {
+              const slotA = seededSlots[m * 2];
+              const slotB = seededSlots[m * 2 + 1];
+              topSlotHTML = renderTeamSlotHTML(slotA, !!slotA.isBye);
+              bottomSlotHTML = renderTeamSlotHTML(slotB, !!slotB.isBye);
+            } else if (r === 0 && isPlateTree) {
+              topSlotHTML = `<div class="px-2.5 py-1.5 bg-slate-50 text-slate-500 italic text-[11px]">R1 Loser #${m * 2 + 1}</div>`;
+              bottomSlotHTML = `<div class="px-2.5 py-1.5 bg-slate-50 text-slate-500 italic text-[11px]">R1 Loser #${m * 2 + 2}</div>`;
+            } else {
+              const prevRoundLabel = isPlateTree ? `P-R${r}` : `R${r}`;
+              topSlotHTML = `<div class="px-2.5 py-1.5 bg-slate-50 text-slate-500 italic text-[11px]">Winner of ${prevRoundLabel}-M${m * 2 + 1}</div>`;
+              bottomSlotHTML = `<div class="px-2.5 py-1.5 bg-slate-50 text-slate-500 italic text-[11px]">Winner of ${prevRoundLabel}-M${m * 2 + 2}</div>`;
+            }
+
+            const hasConnectorRight = (r < roundsCount - 1);
+            const isEvenMatch = (m % 2 === 0);
+
+            matchesHTML += `
+              <div class="relative flex items-center my-2">
+                <div class="w-48 sm:w-52 rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden divide-y divide-slate-100 z-10">
+                  <div class="bg-slate-100/90 px-2.5 py-1 flex items-center justify-between text-[10px] font-extrabold text-slate-600 uppercase tracking-wider">
+                    <span>${matchId}</span>
+                    <span class="text-emerald-700">${totalTeamBowls} Bowls</span>
+                  </div>
+                  ${topSlotHTML}
+                  ${bottomSlotHTML}
                 </div>
-                <div class="px-2.5 py-1.5 text-[11px] font-medium text-slate-600 border-b border-slate-100">Loser / Contender A</div>
-                <div class="px-2.5 py-1.5 text-[11px] font-medium text-slate-600">Loser / Contender B</div>
+                ${hasConnectorRight ? `
+                  <div class="w-6 h-full flex items-center relative">
+                    <div class="w-full border-t-2 border-slate-300"></div>
+                    <div class="absolute right-0 w-0.5 bg-slate-300 ${isEvenMatch ? 'top-1/2 h-[calc(50%+12px)]' : 'bottom-1/2 h-[calc(50%+12px)]'}"></div>
+                  </div>
+                ` : ''}
               </div>
             `;
           }
 
-          losersMatchesHTML += `
-            <div class="flex flex-col justify-around min-w-[248px] px-2">
-              <div class="text-center text-xs font-extrabold uppercase tracking-wider text-indigo-900 bg-indigo-100/80 border border-indigo-200 rounded-lg py-1.5 mb-3">
-                ${elimTitle}
+          columnsHTML += `
+            <div class="flex flex-col flex-shrink-0">
+              <div class="text-center pb-2 mb-2 border-b-2 border-bowls-700/30">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-bowls-900 bg-bowls-50 px-3 py-1 rounded-full border border-bowls-200">
+                  ${roundName}
+                </span>
               </div>
-              <div class="flex flex-col justify-around flex-1">
-                ${colCards}
+              <div class="flex-1 flex flex-col justify-around py-1">
+                ${matchesHTML}
               </div>
             </div>
           `;
 
-          if (lr % 2 === 0 && elimMatchCount > 1) {
-            elimMatchCount = Math.max(1, elimMatchCount / 2);
-          }
+          currentMatchCount = Math.max(1, currentMatchCount / 2);
         }
 
-        const replayCardHTML = keepBothLivesInFinal ? `
-          <div class="w-56 rounded-xl border border-amber-300 bg-amber-50/60 shadow-2xs overflow-hidden my-1.5">
-            <div class="bg-amber-100 px-2.5 py-1 text-[10px] font-extrabold text-amber-950 border-b border-amber-200 flex items-center justify-between">
-              <span>If 1st Loss Final</span>
-              <span class="text-[9px] text-amber-800">2-Game Decider</span>
+        return `
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center space-x-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+              <span>${treeTitle}</span>
             </div>
-            <div class="px-2.5 py-1.5 text-[11px] font-semibold text-amber-950 border-b border-amber-200/70">Winners Final Winner</div>
-            <div class="px-2.5 py-1.5 text-[11px] font-semibold text-amber-950">Grand Final Challenger</div>
+            <div class="inline-flex items-stretch space-x-2 min-w-max pr-4">
+              ${columnsHTML}
+            </div>
           </div>
-        ` : '';
+        `;
+      }
 
-        const grandFinalColumnHTML = `
-          <div class="flex flex-col justify-around min-w-[248px] px-2">
-            <div class="text-center text-xs font-extrabold uppercase tracking-wider text-amber-950 bg-amber-100 border border-amber-300 rounded-lg py-1.5 mb-3">
-              Grand Final
-            </div>
-            <div class="flex flex-col justify-center items-center flex-1 space-y-2">
-              <div class="w-56 rounded-xl border-2 border-amber-400 bg-white shadow-sm overflow-hidden my-1.5">
-                <div class="bg-amber-50 px-2.5 py-1 text-[10px] font-extrabold text-amber-900 border-b border-amber-200 flex items-center justify-between">
-                  <span>Championship Final</span>
-                  <span class="text-[9px] text-amber-700">${keepBothLivesInFinal ? 'Life #1 vs Life #2' : 'Single Final'}</span>
+      if (isDoubleLifeWinningLoser) {
+        let winnersColumnsHTML = '';
+        let currentMatchCount = bracketSize / 2;
+
+        for (let r = 0; r < totalRounds; r++) {
+          const isWinnersFinalRound = (r === totalRounds - 1);
+          const roundName = isWinnersFinalRound
+            ? 'Winners Final'
+            : (r === totalRounds - 2 ? 'Semi-Final' : (r === totalRounds - 3 ? 'Quarter-Final' : `Round ${r + 1}`));
+          let matchesHTML = '';
+
+          for (let m = 0; m < currentMatchCount; m++) {
+            const matchNum = m + 1;
+            const matchId = `W-R${r + 1}-M${matchNum}`;
+
+            let topSlotHTML = '';
+            let bottomSlotHTML = '';
+
+            if (r === 0) {
+              const slotA = seededSlots[m * 2];
+              const slotB = seededSlots[m * 2 + 1];
+              topSlotHTML = renderTeamSlotHTML(slotA, !!slotA.isBye);
+              bottomSlotHTML = renderTeamSlotHTML(slotB, !!slotB.isBye);
+            } else {
+              topSlotHTML = `<div class="px-2.5 py-1.5 bg-slate-50 text-slate-500 italic text-[11px]">Winner of W-R${r}-M${m * 2 + 1}</div>`;
+              bottomSlotHTML = `<div class="px-2.5 py-1.5 bg-slate-50 text-slate-500 italic text-[11px]">Winner of W-R${r}-M${m * 2 + 2}</div>`;
+            }
+
+            const hasConnectorRight = (r < totalRounds - 1);
+            const isEvenMatch = (m % 2 === 0);
+
+            matchesHTML += `
+              <div class="relative flex items-center my-2">
+                <div class="w-48 sm:w-52 rounded-xl border border-slate-200 bg-white shadow-2xs overflow-hidden divide-y divide-slate-100 z-10">
+                  <div class="bg-slate-100/90 px-2.5 py-1 flex items-center justify-between text-[10px] font-extrabold text-slate-600 uppercase tracking-wider">
+                    <span>${matchId}</span>
+                    <span class="text-emerald-700">${totalTeamBowls} Bowls</span>
+                  </div>
+                  ${topSlotHTML}
+                  ${bottomSlotHTML}
                 </div>
-                <div class="px-2.5 py-1.5 text-[11px] font-bold text-slate-800 border-b border-slate-100">Winners Final Winner</div>
-                <div class="px-2.5 py-1.5 text-[11px] font-bold text-slate-800">Life #2 Final Winner</div>
+                ${hasConnectorRight ? `
+                  <div class="w-6 h-full flex items-center relative">
+                    <div class="w-full border-t-2 border-slate-300"></div>
+                    <div class="absolute right-0 w-0.5 bg-slate-300 ${isEvenMatch ? 'top-1/2 h-[calc(50%+12px)]' : 'bottom-1/2 h-[calc(50%+12px)]'}"></div>
+                  </div>
+                ` : ''}
               </div>
-              ${replayCardHTML}
+            `;
+          }
+
+          winnersColumnsHTML += `
+            <div class="flex flex-col flex-shrink-0">
+              <div class="text-center pb-2 mb-2 border-b-2 border-bowls-700/30">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-bowls-900 bg-bowls-50 px-3 py-1 rounded-full border border-bowls-200">
+                  ${roundName}
+                </span>
+              </div>
+              <div class="flex-1 flex flex-col justify-around py-1">
+                ${matchesHTML}
+              </div>
+            </div>
+          `;
+
+          currentMatchCount = Math.max(1, currentMatchCount / 2);
+        }
+
+        const losersRoundsCount = totalRounds <= 1 ? 1 : 2 * (totalRounds - 1);
+        let losersColumnsHTML = '';
+
+        for (let lr = 1; lr <= losersRoundsCount; lr++) {
+          const isLife2Final = (lr === losersRoundsCount);
+          const roundLabel = isLife2Final ? 'Life #2 Final' : `Elimination R${lr}`;
+          const matchesInLosersRound = Math.max(1, Math.pow(2, Math.floor((losersRoundsCount - lr) / 2)));
+          let lMatchesHTML = '';
+
+          for (let lm = 1; lm <= matchesInLosersRound; lm++) {
+            const lMatchId = `L-R${lr}-M${lm}`;
+            const slot1Text = isLife2Final
+              ? `Winner of L-R${lr - 1}-M1`
+              : (lr === 1 ? `R1 Loser #${(lm * 2) - 1}` : `Elimination Contender A`);
+            const slot2Text = isLife2Final
+              ? `Loser of Winners Final`
+              : (lr === 1 ? `R1 Loser #${lm * 2}` : `Elimination Contender B`);
+
+            const hasConnectorRight = (lr < losersRoundsCount);
+            const isEvenMatch = ((lm - 1) % 2 === 0);
+
+            lMatchesHTML += `
+              <div class="relative flex items-center my-2">
+                <div class="w-48 sm:w-52 rounded-xl border border-purple-200 bg-white shadow-2xs overflow-hidden divide-y divide-purple-100 z-10">
+                  <div class="bg-purple-50 px-2.5 py-1 flex items-center justify-between text-[10px] font-extrabold text-purple-800 uppercase tracking-wider">
+                    <span>${lMatchId}</span>
+                    <span>1 Life Left</span>
+                  </div>
+                  <div class="px-2.5 py-1.5 bg-white text-slate-700 italic text-[11px]">${slot1Text}</div>
+                  <div class="px-2.5 py-1.5 bg-white text-slate-700 italic text-[11px]">${slot2Text}</div>
+                </div>
+                ${hasConnectorRight ? `
+                  <div class="w-6 h-full flex items-center relative">
+                    <div class="w-full border-t-2 border-purple-300"></div>
+                    <div class="absolute right-0 w-0.5 bg-purple-300 ${isEvenMatch ? 'top-1/2 h-[calc(50%+12px)]' : 'bottom-1/2 h-[calc(50%+12px)]'}"></div>
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }
+
+          losersColumnsHTML += `
+            <div class="flex flex-col flex-shrink-0">
+              <div class="text-center pb-2 mb-2 border-b-2 border-purple-400/40">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-purple-900 bg-purple-50 px-3 py-1 rounded-full border border-purple-200">
+                  ${roundLabel}
+                </span>
+              </div>
+              <div class="flex-1 flex flex-col justify-around py-1">
+                ${lMatchesHTML}
+              </div>
+            </div>
+          `;
+        }
+
+        const grandFinalHTML = `
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-amber-800 flex items-center space-x-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              <span>Grand Final (Winners Final Champion vs Life #2 Final Winner)</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+              <div class="w-56 rounded-xl border-2 border-amber-400 bg-amber-50/30 shadow-sm overflow-hidden divide-y divide-amber-200">
+                <div class="bg-amber-100 px-3 py-1.5 flex items-center justify-between text-[10px] font-black text-amber-950 uppercase tracking-wider">
+                  <span>GRAND FINAL</span>
+                  <span>${totalTeamBowls} Bowls</span>
+                </div>
+                <div class="px-3 py-2 bg-white text-slate-800 font-bold text-xs">Winner of Winners Final</div>
+                <div class="px-3 py-2 bg-white text-purple-900 font-bold text-xs">Winner of Life #2 Final</div>
+              </div>
+              ${keepBothLivesInFinal ? `
+                <div class="w-56 rounded-xl border border-dashed border-amber-400 bg-amber-50/20 overflow-hidden divide-y divide-amber-200/80">
+                  <div class="bg-amber-50 px-3 py-1 flex items-center justify-between text-[10px] font-extrabold text-amber-900 uppercase tracking-wider">
+                    <span>IF 1ST LOSS FINAL</span>
+                    <span>2nd Life</span>
+                  </div>
+                  <div class="px-3 py-1.5 bg-white/80 text-slate-600 italic text-[11px]">Only played if Life #2 Final winner wins Grand Final</div>
+                </div>
+              ` : ''}
             </div>
           </div>
         `;
 
         container.innerHTML = `
-          <div class="space-y-6">
-            <div>
-              <div class="text-xs font-extrabold uppercase tracking-wider text-bowls-900 mb-2 flex items-center space-x-1.5">
-                <i class="ph-bold ph-trophy text-bowls-700"></i>
-                <span>Winners Bracket (Life #1 — Undefeated Path)</span>
+          <div class="space-y-8 min-w-max pr-4">
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                <span>Winners Bracket (Life #1 — Winning Loser Returns to Final)</span>
               </div>
-              <div class="flex items-stretch bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 w-max min-w-full">
+              <div class="inline-flex items-stretch space-x-2">
                 ${winnersColumnsHTML}
               </div>
             </div>
 
-            <div>
-              <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-900 mb-2 flex items-center space-x-1.5">
-                <i class="ph-bold ph-arrows-counter-clockwise text-indigo-700"></i>
-                <span>Life #2 Contenders Bracket &amp; Grand Final (${keepBothLivesInFinal ? 'Undefeated Team Must Be Beaten Twice' : 'Single Final Decider'})</span>
+            <div class="pt-4 border-t border-purple-200/80 space-y-2">
+              <div class="text-xs font-extrabold uppercase tracking-wider text-purple-800 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-purple-600"></span>
+                <span>Elimination Bracket (Life #2 — Loser of Winners Final Enters Life #2 Final)</span>
               </div>
-              <div class="flex items-stretch bg-indigo-50/40 p-4 rounded-2xl border border-indigo-200/80 w-max min-w-full">
-                ${losersMatchesHTML}
-                ${grandFinalColumnHTML}
+              <div class="inline-flex items-stretch space-x-2">
+                ${losersColumnsHTML}
               </div>
+            </div>
+
+            <div class="pt-4 border-t border-amber-200/80">
+              ${grandFinalHTML}
             </div>
           </div>
         `;
-        updateBracketTopScrollbar();
+        updateBracketTopScrollbarWidth();
         return;
       }
 
-      let plateSectionHTML = '';
       if (isDoubleLifePlate) {
+        const mainTreeHTML = buildSingleEliminationTreeHTML('Main Knockout Bracket (Life #1)', totalRounds, false);
         const plateRounds = Math.max(1, totalRounds - 1);
-        let plateMatchesCount = Math.max(1, bracketSize / 4);
-        let plateColumnsHTML = '';
+        const plateTreeHTML = buildSingleEliminationTreeHTML('Plate Bracket (Life #2 — Round 1 Losers)', plateRounds, true);
 
-        for (let pr = 0; pr < plateRounds; pr++) {
-          const pTitle = pr === plateRounds - 1 ? 'Plate Final' : `Plate Round ${pr + 1}`;
-          let pCards = '';
-          for (let pm = 0; pm < plateMatchesCount; pm++) {
-            pCards += `
-              <div class="w-56 rounded-xl border border-purple-200 bg-white shadow-2xs overflow-hidden my-1.5">
-                <div class="bg-purple-50 px-2.5 py-1 text-[10px] font-bold text-purple-800 border-b border-purple-100">
-                  Plate Match #${pm + 1}
-                </div>
-                <div class="px-2.5 py-1.5 text-[11px] font-medium text-slate-600 border-b border-slate-100">Main Bracket Loser A</div>
-                <div class="px-2.5 py-1.5 text-[11px] font-medium text-slate-600">Main Bracket Loser B</div>
-              </div>
-            `;
-          }
-          plateColumnsHTML += `
-            <div class="flex flex-col justify-around min-w-[248px] px-2">
-              <div class="text-center text-xs font-extrabold uppercase tracking-wider text-purple-900 bg-purple-100/80 border border-purple-200 rounded-lg py-1.5 mb-3">
-                ${pTitle}
-              </div>
-              <div class="flex flex-col justify-around flex-1">
-                ${pCards}
-              </div>
-            </div>
-          `;
-          plateMatchesCount = Math.max(1, Math.floor(plateMatchesCount / 2));
-        }
-
-        plateSectionHTML = `
-          <div class="mt-8 pt-6 border-t-2 border-dashed border-purple-200">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-purple-900 mb-3 flex items-center space-x-1.5">
-              <i class="ph-bold ph-shield-star text-purple-700"></i>
-              <span>Plate Round Bracket (First-Round / Early Losers Second Chance)</span>
-            </div>
-            <div class="flex items-stretch bg-purple-50/40 p-4 rounded-2xl border border-purple-200/80 w-max min-w-full">
-              ${plateColumnsHTML}
+        container.innerHTML = `
+          <div class="space-y-8 min-w-max pr-4">
+            ${mainTreeHTML}
+            <div class="pt-4 border-t border-purple-200/80">
+              ${plateTreeHTML}
             </div>
           </div>
         `;
+        updateBracketTopScrollbarWidth();
+        return;
       }
 
-      container.innerHTML = `
-        <div class="flex items-stretch bg-slate-50/70 p-4 rounded-2xl border border-slate-200/80 w-max min-w-full">
-          ${winnersColumnsHTML}
-        </div>
-        ${plateSectionHTML}
-      `;
-      updateBracketTopScrollbar();
+      container.innerHTML = buildSingleEliminationTreeHTML('Main Knockout Bracket', totalRounds, false);
+      updateBracketTopScrollbarWidth();
     }
 
+    // --- WARNING MODAL CONTROLS ---
     function showSkipsMismatchModal() {
       const modal = document.getElementById('skipsMismatchModal');
       if (modal) modal.classList.remove('hidden');
@@ -5167,97 +5234,191 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    function updateSkipsBowlersMismatchWarning() {
+    function checkBowlersSkipsMismatch() {
+      let skipCount = 0;
+      for (let i = 0; i < 160; i++) {
+        if (masterRoster[i] && masterRoster[i][0] && masterRoster[i][0].trim() !== '') {
+          skipCount++;
+        }
+      }
+
       const warningIcon = document.getElementById('bowlersWarningIcon');
       if (!warningIcon) return;
 
-      let rosterSkipsCount = 0;
-      for (let i = 0; i < 160; i++) {
-        const skipVal = masterRoster[i] && masterRoster[i][0] ? masterRoster[i][0].trim() : '';
-        if (skipVal !== '') {
-          rosterSkipsCount++;
-        }
-      }
-
-      if (rosterSkipsCount > 0 && rosterSkipsCount !== state.totalBowlers) {
+      if (skipCount > 0 && state.totalBowlers !== skipCount) {
         warningIcon.classList.remove('hidden');
       } else {
         warningIcon.classList.add('hidden');
+        closeSkipsMismatchModal();
       }
     }
 
-    function updateUI() {
-      const isRoundRobin = (state.selectedTournamentFormat === 'roundRobin');
-      const isKnockout = (state.selectedTournamentFormat === 'knockout');
-      const isSectionKnockout = (state.selectedTournamentFormat === 'sectionKnockout');
-      const isSingles = (state.selectedFormat === 'singles');
-
+    function syncTournamentFormatControlsState() {
+      const tFormat = state.selectedTournamentFormat;
+      const roundsSelect = document.getElementById('roundsSelect');
+      const endsSelect = document.getElementById('endsSelect');
+      const matchPointsSelect = document.getElementById('matchPointsSelect');
       const singlesRaceToInput = document.getElementById('singlesRaceToInput');
+      const lifeSystemSelect = document.getElementById('lifeSystemSelect');
+      const sectionSizeSelect = document.getElementById('sectionSizeSelect');
+      const sectionQualSelect = document.getElementById('sectionQualifyingSelect');
+      const transitionSelect = document.getElementById('sectionBracketTransitionSelect');
+
+      const enabledClass = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition cursor-pointer';
+      const disabledClass = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+
+      const isSinglesFormat = (state.selectedFormat === 'singles');
       if (singlesRaceToInput) {
-        if (isSingles) {
+        if (isSinglesFormat) {
           singlesRaceToInput.disabled = false;
-          singlesRaceToInput.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          singlesRaceToInput.className = enabledClass;
+          singlesRaceToInput.value = state.singlesRaceTo || 21;
         } else {
           singlesRaceToInput.disabled = true;
-          singlesRaceToInput.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          singlesRaceToInput.className = disabledClass;
         }
       }
 
-      const lifeSystemSelect = document.getElementById('lifeSystemSelect');
-      if (lifeSystemSelect) {
-        if (isRoundRobin) {
-          lifeSystemSelect.disabled = true;
-          lifeSystemSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+      if (endsSelect) {
+        if (isSinglesFormat) {
+          endsSelect.disabled = true;
+          endsSelect.className = disabledClass;
         } else {
-          lifeSystemSelect.disabled = false;
-          lifeSystemSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          endsSelect.disabled = false;
+          endsSelect.className = enabledClass;
         }
       }
 
-      const roundsSelect = document.getElementById('roundsSelect');
-      if (roundsSelect) {
-        if (isKnockout || isSectionKnockout) {
-          roundsSelect.disabled = true;
-          roundsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-        } else {
+      if (tFormat === 'roundRobin') {
+        if (roundsSelect) {
           roundsSelect.disabled = false;
-          roundsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          roundsSelect.className = enabledClass;
         }
-      }
-
-      const sectionSizeSelect = document.getElementById('sectionSizeSelect');
-      const sectionQualifyingSelect = document.getElementById('sectionQualifyingSelect');
-      const sectionBracketTransitionSelect = document.getElementById('sectionBracketTransitionSelect');
-
-      if (sectionSizeSelect) {
-        if (isSectionKnockout) {
-          sectionSizeSelect.disabled = false;
-          sectionSizeSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-        } else {
+        if (matchPointsSelect) {
+          matchPointsSelect.disabled = false;
+          matchPointsSelect.className = enabledClass;
+        }
+        if (lifeSystemSelect) {
+          lifeSystemSelect.disabled = true;
+          lifeSystemSelect.className = disabledClass;
+        }
+        if (sectionSizeSelect) {
           sectionSizeSelect.disabled = true;
-          sectionSizeSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          sectionSizeSelect.className = disabledClass;
+        }
+        if (sectionQualSelect) {
+          sectionQualSelect.disabled = true;
+          sectionQualSelect.className = disabledClass;
+        }
+        if (transitionSelect) {
+          transitionSelect.disabled = true;
+          transitionSelect.className = disabledClass;
+        }
+      } else if (tFormat === 'knockout') {
+        if (roundsSelect) {
+          roundsSelect.disabled = true;
+          roundsSelect.className = disabledClass;
+        }
+        if (matchPointsSelect) {
+          matchPointsSelect.disabled = true;
+          matchPointsSelect.className = disabledClass;
+        }
+        if (lifeSystemSelect) {
+          lifeSystemSelect.disabled = false;
+          lifeSystemSelect.className = enabledClass;
+        }
+        if (sectionSizeSelect) {
+          sectionSizeSelect.disabled = true;
+          sectionSizeSelect.className = disabledClass;
+        }
+        if (sectionQualSelect) {
+          sectionQualSelect.disabled = true;
+          sectionQualSelect.className = disabledClass;
+        }
+        if (transitionSelect) {
+          transitionSelect.disabled = true;
+          transitionSelect.className = disabledClass;
+        }
+      } else if (tFormat === 'sectionKnockout') {
+        if (roundsSelect) {
+          roundsSelect.disabled = true;
+          roundsSelect.className = disabledClass;
+        }
+        if (matchPointsSelect) {
+          matchPointsSelect.disabled = false;
+          matchPointsSelect.className = enabledClass;
+        }
+        if (lifeSystemSelect) {
+          lifeSystemSelect.disabled = false;
+          lifeSystemSelect.className = enabledClass;
+        }
+        if (sectionSizeSelect) {
+          sectionSizeSelect.disabled = false;
+          sectionSizeSelect.className = enabledClass;
+        }
+        if (sectionQualSelect) {
+          sectionQualSelect.disabled = false;
+          sectionQualSelect.className = enabledClass;
+        }
+        if (transitionSelect) {
+          transitionSelect.disabled = false;
+          transitionSelect.className = enabledClass;
+        }
+      }
+    }
+
+    function syncBalancingModeUI() {
+      const mode = state.balancingMode;
+      const isSectionKnockout = (state.selectedTournamentFormat === 'sectionKnockout');
+      const optRadio = document.getElementById('radioOptimize');
+      const byesRadio = document.getElementById('radioByes');
+      const labelOpt = document.getElementById('labelOptimize');
+      const labelByes = document.getElementById('labelByes');
+      const activeBadge = document.getElementById('activeModeBadge');
+
+      if (isSectionKnockout && mode !== 'byes') {
+        state.balancingMode = 'byes';
+      }
+
+      const activeMode = state.balancingMode;
+      if (optRadio) {
+        optRadio.checked = (activeMode === 'optimizeTeamNumbers');
+        optRadio.disabled = isSectionKnockout;
+      }
+      if (byesRadio) byesRadio.checked = (activeMode === 'byes');
+
+      if (labelOpt && labelByes) {
+        if (isSectionKnockout) {
+          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-not-allowed transition-all border-slate-200 bg-slate-100/80 opacity-55';
+          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/60 border-amber-500 shadow-sm';
+        } else if (activeMode === 'optimizeTeamNumbers') {
+          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-blue-50/60 border-blue-500 shadow-sm';
+          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
+        } else {
+          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
+          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/60 border-amber-500 shadow-sm';
         }
       }
 
-      if (sectionQualifyingSelect) {
-        if (isSectionKnockout) {
-          sectionQualifyingSelect.disabled = false;
-          sectionQualifyingSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+      if (activeBadge) {
+        if (activeMode === 'optimizeTeamNumbers') {
+          activeBadge.innerText = 'Optimize Teams Active';
+          activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-200';
         } else {
-          sectionQualifyingSelect.disabled = true;
-          sectionQualifyingSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          activeBadge.innerText = 'Standard Byes Active';
+          activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
         }
       }
+    }
 
-      if (sectionBracketTransitionSelect) {
-        if (isSectionKnockout) {
-          sectionBracketTransitionSelect.disabled = false;
-          sectionBracketTransitionSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-        } else {
-          sectionBracketTransitionSelect.disabled = true;
-          sectionBracketTransitionSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-        }
-      }
+    function syncTournamentFormatViewVisibility() {
+      const tFormat = state.selectedTournamentFormat;
+      const matrix = document.getElementById('fullScheduleMatrix');
+      const cards = document.getElementById('matchCardsContainer');
+      const sectionPlayCards = document.getElementById('sectionPlayScorecardsContainer');
+      const bracket = document.getElementById('knockoutBracketContainer');
+      const sectionPlay = document.getElementById('sectionPlayContainer');
+      const modeScorecards = document.getElementById('modeScorecardsContainer');
 
       const btnTabs = document.getElementById('viewTabsBtn');
       const btnMatrix = document.getElementById('viewMatrixBtn');
@@ -5269,83 +5430,102 @@
       const btnSectionPlay = document.getElementById('viewSectionPlayBtn');
       const btnSectionPlayScorecard = document.getElementById('viewSectionPlayScorecardBtn');
       const btnPostSectionBracket = document.getElementById('viewPostSectionBracketBtn');
+      const btnTieBreakResults = document.getElementById('viewTieBreakResultsBtn');
+      const tieBreakResultsContainer = document.getElementById('tieBreakResultsContainer');
+
+      const isRoundRobin = (tFormat === 'roundRobin');
+      const isKnockout = (tFormat === 'knockout');
+      const isSectionKnockout = (tFormat === 'sectionKnockout');
+      const lifeSys = state.selectedLifeSystem || 'singleLife';
+      const isDoubleLifePlate = (lifeSys === 'doubleLifePlate');
+      const isDoubleLifeWinningLoser = (lifeSys === 'doubleLife');
+      const isAnyDoubleLife = isDoubleLifePlate || isDoubleLifeWinningLoser;
+
+      let effectiveMode = state.viewMode;
+
+      if (isRoundRobin) {
+        if (
+          effectiveMode !== 'tabs' &&
+          effectiveMode !== 'matrix' &&
+          effectiveMode !== 'bracket' &&
+          effectiveMode !== 'bracketScorecard' &&
+          effectiveMode !== 'doubleLifeBracket' &&
+          effectiveMode !== 'doubleLifeWinningLoser' &&
+          effectiveMode !== 'doubleLifeScorecard' &&
+          effectiveMode !== 'sectionPlay' &&
+          effectiveMode !== 'sectionPlayScorecard' &&
+          effectiveMode !== 'postSectionBracket' &&
+          effectiveMode !== 'tieBreakResults'
+        ) {
+          effectiveMode = 'tabs';
+        }
+      } else if (isKnockout) {
+        if (effectiveMode === 'tabs') {
+          effectiveMode = 'bracket';
+        }
+      } else if (isSectionKnockout) {
+        if (effectiveMode === 'tabs') {
+          effectiveMode = 'sectionPlay';
+        }
+      }
+
+      state.viewMode = effectiveMode;
+
       const inactiveBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
       const activeBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
       const lockedBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400 opacity-50 cursor-not-allowed';
+      const tieBreakBtnInactiveClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
+      const tieBreakBtnActiveClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-200 text-orange-950 border border-orange-400 shadow-xs';
 
       if (btnTabs) {
         btnTabs.disabled = !isRoundRobin;
-        btnTabs.className = !isRoundRobin ? lockedBtnClass : ((state.viewMode === 'tabs') ? activeBtnClass : inactiveBtnClass);
+        btnTabs.classList.toggle('hidden', !isRoundRobin);
+        btnTabs.className = !isRoundRobin ? lockedBtnClass : ((effectiveMode === 'tabs') ? activeBtnClass : inactiveBtnClass);
       }
       if (btnMatrix) {
-        btnMatrix.disabled = !isRoundRobin;
-        btnMatrix.className = !isRoundRobin ? lockedBtnClass : ((state.viewMode === 'matrix') ? activeBtnClass : inactiveBtnClass);
+        btnMatrix.classList.toggle('hidden', !isRoundRobin);
+        btnMatrix.className = (effectiveMode === 'matrix') ? activeBtnClass : inactiveBtnClass;
       }
 
       if (btnBracket) {
-        btnBracket.disabled = !isKnockout;
-        btnBracket.className = !isKnockout ? lockedBtnClass : ((state.viewMode === 'bracket') ? activeBtnClass : inactiveBtnClass);
+        const showKoBracket = isKnockout && !isAnyDoubleLife;
+        btnBracket.classList.toggle('hidden', !showKoBracket);
+        btnBracket.className = (effectiveMode === 'bracket') ? activeBtnClass : inactiveBtnClass;
       }
       if (btnBracketScorecard) {
-        btnBracketScorecard.disabled = !isKnockout;
-        btnBracketScorecard.className = !isKnockout ? lockedBtnClass : ((state.viewMode === 'bracketScorecard') ? activeBtnClass : inactiveBtnClass);
+        btnBracketScorecard.classList.toggle('hidden', !isKnockout);
+        btnBracketScorecard.className = (effectiveMode === 'bracketScorecard') ? activeBtnClass : inactiveBtnClass;
       }
+
       if (btnDoubleLifeBracket) {
-        const allowDoubleLifePlate = isKnockout && state.selectedLifeSystem === 'doubleLifePlate';
-        btnDoubleLifeBracket.disabled = !allowDoubleLifePlate;
-        btnDoubleLifeBracket.className = !allowDoubleLifePlate ? lockedBtnClass : ((state.viewMode === 'doubleLifeBracket') ? activeBtnClass : inactiveBtnClass);
+        btnDoubleLifeBracket.classList.toggle('hidden', !(isKnockout && isDoubleLifePlate));
+        btnDoubleLifeBracket.className = (effectiveMode === 'doubleLifeBracket') ? activeBtnClass : inactiveBtnClass;
       }
       if (btnDoubleLifeWinningLoser) {
-        const allowDoubleLifeWinningLoser = isKnockout && state.selectedLifeSystem === 'doubleLife';
-        btnDoubleLifeWinningLoser.disabled = !allowDoubleLifeWinningLoser;
-        btnDoubleLifeWinningLoser.className = !allowDoubleLifeWinningLoser ? lockedBtnClass : ((state.viewMode === 'doubleLifeWinningLoser') ? activeBtnClass : inactiveBtnClass);
+        btnDoubleLifeWinningLoser.classList.toggle('hidden', !(isKnockout && isDoubleLifeWinningLoser));
+        btnDoubleLifeWinningLoser.className = (effectiveMode === 'doubleLifeWinningLoser') ? activeBtnClass : inactiveBtnClass;
       }
       if (btnDoubleLifeScorecard) {
-        const allowDoubleLifeScorecard = isKnockout && (state.selectedLifeSystem === 'doubleLife' || state.selectedLifeSystem === 'doubleLifePlate');
-        btnDoubleLifeScorecard.disabled = !allowDoubleLifeScorecard;
-        btnDoubleLifeScorecard.className = !allowDoubleLifeScorecard ? lockedBtnClass : ((state.viewMode === 'doubleLifeScorecard') ? activeBtnClass : inactiveBtnClass);
+        btnDoubleLifeScorecard.classList.toggle('hidden', !(isKnockout && isAnyDoubleLife));
+        btnDoubleLifeScorecard.className = (effectiveMode === 'doubleLifeScorecard') ? activeBtnClass : inactiveBtnClass;
       }
 
       if (btnSectionPlay) {
-        btnSectionPlay.disabled = !isSectionKnockout;
-        btnSectionPlay.className = !isSectionKnockout ? lockedBtnClass : ((state.viewMode === 'sectionPlay') ? activeBtnClass : inactiveBtnClass);
+        btnSectionPlay.classList.toggle('hidden', !isSectionKnockout);
+        btnSectionPlay.className = (effectiveMode === 'sectionPlay') ? activeBtnClass : inactiveBtnClass;
       }
       if (btnSectionPlayScorecard) {
-        btnSectionPlayScorecard.disabled = !isSectionKnockout;
-        btnSectionPlayScorecard.className = !isSectionKnockout ? lockedBtnClass : ((state.viewMode === 'sectionPlayScorecard') ? activeBtnClass : inactiveBtnClass);
+        btnSectionPlayScorecard.classList.toggle('hidden', !isSectionKnockout);
+        btnSectionPlayScorecard.className = (effectiveMode === 'sectionPlayScorecard') ? activeBtnClass : inactiveBtnClass;
       }
       if (btnPostSectionBracket) {
-        btnPostSectionBracket.disabled = !isSectionKnockout;
-        btnPostSectionBracket.className = !isSectionKnockout ? lockedBtnClass : ((state.viewMode === 'postSectionBracket') ? activeBtnClass : inactiveBtnClass);
+        btnPostSectionBracket.classList.toggle('hidden', !isSectionKnockout);
+        btnPostSectionBracket.className = (effectiveMode === 'postSectionBracket') ? activeBtnClass : inactiveBtnClass;
       }
-
-      if (isRoundRobin) {
-        if (state.viewMode !== 'tabs' && state.viewMode !== 'matrix') {
-          state.viewMode = 'tabs';
-        }
-      } else if (isKnockout) {
-        const allowedKnockoutViews = ['bracket', 'bracketScorecard'];
-        if (state.selectedLifeSystem === 'doubleLife') {
-          allowedKnockoutViews.push('doubleLifeWinningLoser', 'doubleLifeScorecard');
-        } else if (state.selectedLifeSystem === 'doubleLifePlate') {
-          allowedKnockoutViews.push('doubleLifeBracket', 'doubleLifeScorecard');
-        }
-        if (!allowedKnockoutViews.includes(state.viewMode)) {
-          state.viewMode = 'bracket';
-        }
-      } else if (isSectionKnockout) {
-        const allowedSectionViews = ['sectionPlay', 'sectionPlayScorecard', 'postSectionBracket'];
-        if (!allowedSectionViews.includes(state.viewMode)) {
-          state.viewMode = 'sectionPlay';
-        }
+      if (btnTieBreakResults) {
+        btnTieBreakResults.classList.remove('hidden');
+        btnTieBreakResults.className = (effectiveMode === 'tieBreakResults') ? tieBreakBtnActiveClass : tieBreakBtnInactiveClass;
       }
-
-      const matrix = document.getElementById('fullScheduleMatrix');
-      const cards = document.getElementById('matchCardsContainer');
-      const sectionPlayCards = document.getElementById('sectionPlayScorecardsContainer');
-      const bracket = document.getElementById('knockoutBracketContainer');
-      const sectionPlay = document.getElementById('sectionPlayContainer');
-      const modeScorecards = document.getElementById('modeScorecardsContainer');
 
       if (matrix) matrix.classList.add('hidden');
       if (cards) cards.classList.add('hidden');
@@ -5353,156 +5533,79 @@
       if (bracket) bracket.classList.add('hidden');
       if (sectionPlay) sectionPlay.classList.add('hidden');
       if (modeScorecards) modeScorecards.classList.add('hidden');
+      if (tieBreakResultsContainer) tieBreakResultsContainer.classList.add('hidden');
 
-      if (isRoundRobin && state.viewMode === 'matrix') {
+      if (effectiveMode === 'matrix') {
+        renderScheduleMatrix();
         if (matrix) matrix.classList.remove('hidden');
+      } else if (effectiveMode === 'bracket' || effectiveMode === 'doubleLifeBracket' || effectiveMode === 'doubleLifeWinningLoser' || effectiveMode === 'postSectionBracket') {
+        renderKnockoutBracketView(effectiveMode);
+        if (bracket) bracket.classList.remove('hidden');
+      } else if (effectiveMode === 'sectionPlayScorecard') {
+        renderSectionPlayScorecards();
+        if (sectionPlayCards) sectionPlayCards.classList.remove('hidden');
+      } else if (effectiveMode === 'bracketScorecard' || effectiveMode === 'doubleLifeScorecard') {
+        renderModeScorecardsView(effectiveMode);
+        if (modeScorecards) modeScorecards.classList.remove('hidden');
+      } else if (effectiveMode === 'sectionPlay') {
+        renderSectionPlayView();
+        if (sectionPlay) sectionPlay.classList.remove('hidden');
+      } else if (effectiveMode === 'tieBreakResults') {
+        if (tieBreakResultsContainer) tieBreakResultsContainer.classList.remove('hidden');
       } else if (isRoundRobin) {
         if (cards) cards.classList.remove('hidden');
-      } else if (isKnockout && (state.viewMode === 'bracket' || state.viewMode === 'doubleLifeBracket' || state.viewMode === 'doubleLifeWinningLoser')) {
-        if (bracket) bracket.classList.remove('hidden');
-      } else if (isKnockout && (state.viewMode === 'bracketScorecard' || state.viewMode === 'doubleLifeScorecard')) {
-        if (modeScorecards) modeScorecards.classList.remove('hidden');
-      } else if (isSectionKnockout && state.viewMode === 'sectionPlay') {
-        if (sectionPlay) sectionPlay.classList.remove('hidden');
-      } else if (isSectionKnockout && state.viewMode === 'sectionPlayScorecard') {
-        if (sectionPlayCards) sectionPlayCards.classList.remove('hidden');
-      } else if (isSectionKnockout && state.viewMode === 'postSectionBracket') {
-        if (bracket) bracket.classList.remove('hidden');
       }
+    }
 
-      const optRadio = document.getElementById('radioOptimize');
-      const byesRadio = document.getElementById('radioByes');
-      const labelOpt = document.getElementById('labelOptimize');
-      const labelByes = document.getElementById('labelByes');
-      const reasonSpan = document.getElementById('textByesDisabledReason');
-      const reasonText = document.getElementById('reasonText');
-      const lockedChip = document.getElementById('byesLockedChip');
-      const activeBadge = document.getElementById('activeModeBadge');
+    // --- CENTRAL RENDER ENGINE ---
+    function updateUI() {
+      syncTournamentFormatControlsState();
+      syncBalancingModeUI();
+      checkBowlersSkipsMismatch();
+      updateEstimatedMatchTime();
 
-      if (isSectionKnockout) {
-        if (state.balancingMode !== 'byes') {
-          state.balancingMode = 'byes';
-        }
-        if (optRadio) {
-          optRadio.disabled = true;
-          optRadio.checked = false;
-        }
-        if (byesRadio) {
-          byesRadio.disabled = false;
-          byesRadio.checked = true;
-        }
-        if (labelOpt) {
-          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-not-allowed transition-all bg-slate-100/70 border-slate-200 opacity-50 pointer-events-none';
-        }
-        if (labelByes) {
-          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/60 border-amber-500 shadow-sm';
-        }
-        if (reasonSpan) reasonSpan.classList.add('hidden');
-        if (lockedChip) {
-          lockedChip.classList.remove('hidden');
-          lockedChip.classList.add('inline-flex');
-        }
-        if (activeBadge) {
-          activeBadge.innerText = 'Standard Byes Active (Section Play)';
-          activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
-        }
-      } else {
-        if (optRadio) optRadio.disabled = false;
-        if (byesRadio) byesRadio.disabled = false;
-        if (labelOpt) {
-          labelOpt.className = state.balancingMode === 'optimizeTeamNumbers'
-            ? 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-blue-50/60 border-blue-500 shadow-sm'
-            : 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
-        }
-        if (labelByes) {
-          labelByes.className = state.balancingMode === 'byes'
-            ? 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/60 border-amber-500 shadow-sm'
-            : 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
-        }
-        if (reasonSpan) reasonSpan.classList.add('hidden');
-        if (reasonText) reasonText.innerText = '';
-        if (lockedChip) {
-          lockedChip.classList.add('hidden');
-          lockedChip.classList.remove('inline-flex');
-        }
-        if (activeBadge) {
-          if (state.balancingMode === 'optimizeTeamNumbers') {
-            activeBadge.innerText = 'Optimize Teams Active';
-            activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-200';
-          } else {
-            activeBadge.innerText = 'Standard Byes Active';
-            activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
-          }
-        }
-      }
+      const spec = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
+      const badgeEl = document.getElementById('bestFitBadge');
+      const textEl = document.getElementById('bestFitText');
 
-      const bestFitBadge = document.getElementById('bestFitBadge');
-      const bestFitText = document.getElementById('bestFitText');
-      if (state.isBestFitActive) {
-        const format = FORMAT_SPECS[state.selectedFormat];
-        if (bestFitBadge && bestFitText) {
-          bestFitBadge.classList.remove('hidden');
-          bestFitText.innerText = `Best Fit: ${format.name} (${format.targetTeamSize}v${format.targetTeamSize}, ${format.bowlsPerPlayer} bowls/player)`;
+      if (badgeEl && textEl) {
+        if (state.isBestFitActive) {
+          badgeEl.classList.remove('hidden');
+          textEl.innerText = `${spec.name} • ${spec.targetTeamSize * spec.bowlsPerPlayer} Team Bowls`;
+        } else {
+          badgeEl.classList.add('hidden');
         }
-      } else {
-        if (bestFitBadge) bestFitBadge.classList.add('hidden');
-      }
-
-      state.schedule = generateSchedule();
-      renderMatchCards();
-      if (state.viewMode === 'matrix') {
-        renderScheduleMatrix();
-      } else if (state.viewMode === 'bracket' || state.viewMode === 'doubleLifeBracket' || state.viewMode === 'doubleLifeWinningLoser' || state.viewMode === 'postSectionBracket') {
-        renderKnockoutBracketView(state.viewMode);
-      } else if (state.viewMode === 'sectionPlayScorecard') {
-        renderSectionPlayScorecards();
-      } else if (state.viewMode === 'bracketScorecard' || state.viewMode === 'doubleLifeScorecard') {
-        renderModeScorecardsView(state.viewMode);
-      } else if (state.viewMode === 'sectionPlay') {
-        renderSectionPlayView();
       }
 
       renderMasterRosterTable();
-      updateSkipsBowlersMismatchWarning();
-      updateEstimatedMatchTime();
-      if (isSectionKnockout) {
-        checkSectionPlayTieBreakWarning();
-      }
+
+      state.schedule = generateSchedule();
+
+      renderMatchCards();
+      renderSectionPlayScorecards();
+      renderScheduleMatrix();
+      syncTournamentFormatViewVisibility();
+      checkSectionPlayTieBreakWarning();
     }
 
     // --- INITIALIZATION ---
     window.addEventListener('DOMContentLoaded', () => {
-      const hasSaved = loadAppStateFromLocalStorage();
-      if (!hasSaved) {
+      const loaded = loadAppStateFromLocalStorage();
+      if (!loaded) {
         state.tournamentName = getDefaultTournamentName();
         const titleInput = document.getElementById('tournamentNameInput');
-        if (titleInput) titleInput.value = state.tournamentName;
-        const bowlersVal = document.getElementById('bowlersValue');
-        if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
-        const selectEl = document.getElementById('formatSelect');
-        if (selectEl) selectEl.value = state.selectedFormat;
-        const tFormatEl = document.getElementById('tournamentFormatSelect');
-        if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat;
-        const matchPointsEl = document.getElementById('matchPointsSelect');
-        if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints;
-        const singlesRaceToEl = document.getElementById('singlesRaceToInput');
-        if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo;
-        const roundsEl = document.getElementById('roundsSelect');
-        if (roundsEl) roundsEl.value = state.selectedRounds;
-        const endsEl = document.getElementById('endsSelect');
-        if (endsEl) endsEl.value = state.selectedEnds;
+        if (titleInput) {
+          titleInput.value = state.tournamentName;
+        }
+        saveAppStateToLocalStorage();
       }
-
-      state.tieBreakPriorityOrder = normalizeTieBreakPriorityOrder(state.tieBreakPriorityOrder);
-      defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
       renderPriorityGreensTable();
       renderTieBreakPriorityMenu();
       updateUI();
-      saveAppStateToLocalStorage();
     });
 
     window.addEventListener('resize', () => {
-      updateBracketTopScrollbar();
+      updateBracketTopScrollbarWidth();
     });
   </script>
 </body>
