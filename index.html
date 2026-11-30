@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v161
+              v162
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -723,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 161 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 162 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -779,13 +779,13 @@
           <i class="ph-bold ph-warning text-xl"></i>
         </div>
         <div class="flex-1">
-          <h3 class="text-base font-bold text-slate-900">Tie Break End</h3>
+          <h3 class="text-base font-bold text-slate-900">A 1 END TIE BREAK is NEEDED</h3>
           <div id="tieBreakEndModalMessages" class="space-y-2 mt-2"></div>
         </div>
       </div>
       <div class="flex justify-end pt-2 border-t border-slate-100">
-        <button type="button" onclick="closeTieBreakEndModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition">
-          Dismiss
+        <button type="button" onclick="openTieBreakResultsFromModal()" class="px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs rounded-xl shadow-xs transition">
+          View Tie Break Results
         </button>
       </div>
     </div>
@@ -794,7 +794,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v161';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v162';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -991,6 +991,8 @@
     let matchResultStore = {};
     // Store knockout, double life, and section play scorecard entries
     let modeScorecardStore = {};
+    // Store 1-end tie break play-off results keyed by matchup key
+    let tieBreakPlayoffStore = {};
 
     // Track Tie Break End modal state
     let lastDismissedTieBreakSignature = '';
@@ -1016,16 +1018,16 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 161,
+          version: 162,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
           masterRoster: masterRoster,
           minVisibleRosterRows: minVisibleRosterRows,
-        winning_ends: { id: 'winning_ends', label: 'Winning ENDS' },
-        points_for: { id: 'points_for', label: 'Points for' },
-        one_end_play_off: { id: 'one_end_play_off', label: 'A one end Play Off' }
-      };
+          matchResultStore: matchResultStore,
+          modeScorecardStore: modeScorecardStore,
+          tieBreakPlayoffStore: tieBreakPlayoffStore
+        };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
       } catch (err) {
         console.warn('LocalStorage save failed:', err);
@@ -1048,6 +1050,7 @@
           minVisibleRosterRows = parsed.minVisibleRosterRows || 10;
           matchResultStore = parsed.matchResultStore || {};
           modeScorecardStore = parsed.modeScorecardStore || {};
+          tieBreakPlayoffStore = parsed.tieBreakPlayoffStore || {};
           defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
           
           const titleInput = document.getElementById('tournamentNameInput');
@@ -1630,6 +1633,7 @@
       minVisibleRosterRows = 10;
       matchResultStore = {};
       modeScorecardStore = {};
+      tieBreakPlayoffStore = {};
       lastDismissedTieBreakSignature = '';
       activeTieBreakSignature = '';
       
@@ -1683,14 +1687,15 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 161,
+        version: 162,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
         masterRoster: masterRoster,
         minVisibleRosterRows: minVisibleRosterRows,
         matchResultStore: matchResultStore,
-        modeScorecardStore: modeScorecardStore
+        modeScorecardStore: modeScorecardStore,
+        tieBreakPlayoffStore: tieBreakPlayoffStore
       };
 
       const jsonStr = JSON.stringify(payload, null, 2);
@@ -1739,6 +1744,7 @@
             minVisibleRosterRows = parsed.minVisibleRosterRows || 10;
             matchResultStore = parsed.matchResultStore || {};
             modeScorecardStore = parsed.modeScorecardStore || {};
+            tieBreakPlayoffStore = parsed.tieBreakPlayoffStore || {};
             defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
             lastDismissedTieBreakSignature = '';
             activeTieBreakSignature = '';
@@ -1770,13 +1776,13 @@
             const endsEl = document.getElementById('endsSelect');
             if (endsEl) endsEl.value = state.selectedEnds || 8;
 
-            saveAppStateToLocalStorage();
             renderPriorityGreensTable();
             renderTieBreakPriorityMenu();
+            saveAppStateToLocalStorage();
             updateUI();
-            showImportStatus('Tournament file imported successfully.', false);
+            showImportStatus(`Imported tournament "${state.tournamentName || 'Tournament'}" successfully.`);
           } else {
-            showImportStatus('Invalid tournament preset file format.', true);
+            showImportStatus('The selected file does not contain valid tournament data.', true);
           }
         } catch (err) {
           showImportStatus('Could not parse the selected file. Please ensure it is a valid JSON tournament backup file.', true);
@@ -4141,7 +4147,7 @@
           const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true);
           if (cmp !== 0) return cmp;
           return a.originalIdx - b.originalIdx;
-        });
+        }).sort((a, b) => compareEntriesByTieBreakOrder(a, b, priorityOrder, true));
 
         sectionsData.push({
           sectionLetter: sec.sectionLetter,
@@ -4180,8 +4186,15 @@
         } else if (criterion === 'points_for') {
           if (b.ptsFor !== a.ptsFor) return b.ptsFor - a.ptsFor;
         } else if (criterion === 'one_end_play_off') {
-          // Handled via tie-break warning when reached
-          return 0;
+          const poA = a.playoffStats;
+          const poB = b.playoffStats;
+          if (poA && poB) {
+            if (poB.wins !== poA.wins) return poB.wins - poA.wins;
+            const poDiffA = poA.ptsFor - poA.ptsAgst;
+            const poDiffB = poB.ptsFor - poB.ptsAgst;
+            if (poDiffB !== poDiffA) return poDiffB - poDiffA;
+            if (poB.ptsFor !== poA.ptsFor) return poB.ptsFor - poA.ptsFor;
+          }
         }
       }
       return 0;
@@ -4238,34 +4251,15 @@
       return `${teamLabels.slice(0, -1).join(', ')} and ${teamLabels[teamLabels.length - 1]}`;
     }
 
-    function closeTieBreakEndModal() {
-      const modal = document.getElementById('tieBreakEndModal');
-      if (modal) {
-        modal.classList.add('hidden');
-      }
-      if (activeTieBreakSignature) {
-        lastDismissedTieBreakSignature = activeTieBreakSignature;
-      }
-    }
-
-    function checkSectionPlayTieBreakWarning() {
-      const modal = document.getElementById('tieBreakEndModal');
-      const messagesContainer = document.getElementById('tieBreakEndModalMessages');
-      if (!modal || !messagesContainer) return;
-
+    function getTriggeredSectionPlayTieBreaks() {
+      const triggered = [];
       if (state.selectedTournamentFormat !== 'sectionKnockout') {
-        activeTieBreakSignature = '';
-        lastDismissedTieBreakSignature = '';
-        modal.classList.add('hidden');
-        return;
+        return triggered;
       }
 
       const teams = calculateSectionPlayTeams();
       if (teams.length < 2) {
-        activeTieBreakSignature = '';
-        lastDismissedTieBreakSignature = '';
-        modal.classList.add('hidden');
-        return;
+        return triggered;
       }
 
       const sectionSize = resolveEffectiveSectionSize(teams.length);
@@ -4276,11 +4270,6 @@
 
       const sectionsStandings = getSectionPlayStandingsBySection();
       const priorityOrder = getActiveTieBreakOrder();
-      const lastItemKey = priorityOrder[priorityOrder.length - 1] || 'one_end_play_off';
-      const lastItemLabel = (TIE_BREAK_ITEMS[lastItemKey] && TIE_BREAK_ITEMS[lastItemKey].label) || 'A 1 End Play Off';
-
-      const tieBreakMessages = [];
-      const signatureParts = [];
 
       sectionsStandings.forEach((secInfo, sIdx) => {
         if (!secInfo.allResultsEntered) return;
@@ -4296,17 +4285,485 @@
         const firstDiffering = getFirstDifferingCriterionBetweenEntries(cutoffTeam, firstOutTeam, priorityOrder, true);
         if (firstDiffering === 'one_end_play_off' && areSectionTeamsTiedOnAllCriteria(cutoffTeam, firstOutTeam)) {
           const tiedGroup = rankedTeams.filter(entry => areSectionTeamsTiedOnAllCriteria(entry, cutoffTeam));
-          const tiedLabels = tiedGroup.map(entry => entry.team.label);
-          const formattedTeams = formatTeamNamesList(tiedLabels);
+          if (tiedGroup.length >= 2) {
+            const tiedLabels = tiedGroup.map(entry => entry.team.label);
+            const spotsBeforeTie = rankedTeams
+              .slice(0, spotsInSection)
+              .filter(entry => !areSectionTeamsTiedOnAllCriteria(entry, cutoffTeam)).length;
+            const remainingQualifyingSpots = Math.max(1, spotsInSection - spotsBeforeTie);
 
-          tieBreakMessages.push(
-            `Section ${secInfo.sectionLetter}, ${formattedTeams} are tied and require ${lastItemLabel} to decide qualification.`
-          );
+            const matchups = [];
+            for (let i = 0; i < tiedGroup.length; i++) {
+              for (let j = i + 1; j < tiedGroup.length; j++) {
+                const teamA = tiedGroup[i].team;
+                const teamB = tiedGroup[j].team;
+                const matchId = `${secInfo.sectionLetter}__${teamA.label}__vs__${teamB.label}`;
+                matchups.push({
+                  matchId,
+                  sectionLetter: secInfo.sectionLetter,
+                  teamA,
+                  teamB
+                });
+              }
+            }
 
-          signatureParts.push(
-            `${secInfo.sectionLetter}:${tiedLabels.join(',')}:${cutoffTeam.matchPts}:${cutoffTeam.wins}:${cutoffTeam.endsWon}:${cutoffTeam.ptsFor}:${cutoffTeam.ptsAgainst}:${priorityOrder.join('>')}`
-          );
+            triggered.push({
+              sectionLetter: secInfo.sectionLetter,
+              remainingQualifyingSpots,
+              tiedGroup,
+              tiedLabels,
+              matchups,
+              cutoffStats: cutoffTeam
+            });
+          }
         }
+      });
+
+      return triggered;
+    }
+
+    function openTieBreakResultsFromModal() {
+      const modal = document.getElementById('tieBreakEndModal');
+      if (modal) {
+        modal.classList.add('hidden');
+      }
+      if (activeTieBreakSignature) {
+        lastDismissedTieBreakSignature = activeTieBreakSignature;
+      }
+      setScheduleView('tieBreakResults');
+    }
+
+    function setTieBreakMatchOutcome(matchId, side, outcome) {
+      if (!tieBreakPlayoffStore[matchId]) {
+        tieBreakPlayoffStore[matchId] = {
+          outcomeA: '',
+          outcomeB: '',
+          ptsForA: '',
+          ptsAgstA: '',
+          ptsForB: '',
+          ptsAgstB: ''
+        };
+      }
+      const entry = tieBreakPlayoffStore[matchId];
+      if (side === 'A') {
+        const nextOutcome = entry.outcomeA === outcome ? '' : outcome;
+        entry.outcomeA = nextOutcome;
+        entry.outcomeB = nextOutcome === 'W' ? 'L' : (nextOutcome === 'L' ? 'W' : '');
+      } else if (side === 'B') {
+        const nextOutcome = entry.outcomeB === outcome ? '' : outcome;
+        entry.outcomeB = nextOutcome;
+        entry.outcomeA = nextOutcome === 'W' ? 'L' : (nextOutcome === 'L' ? 'W' : '');
+      }
+      saveAppStateToLocalStorage();
+      renderTieBreakResultsView();
+      if (state.viewMode === 'postSectionBracket') {
+        renderKnockoutBracketView('postSectionBracket');
+      }
+    }
+
+    function setTieBreakMatchPoints(matchId, side, field, rawVal) {
+      const cleanVal = rawVal.replace(/[^0-9]/g, '');
+      if (!tieBreakPlayoffStore[matchId]) {
+        tieBreakPlayoffStore[matchId] = {
+          outcomeA: '',
+          outcomeB: '',
+          ptsForA: '',
+          ptsAgstA: '',
+          ptsForB: '',
+          ptsAgstB: ''
+        };
+      }
+      const entry = tieBreakPlayoffStore[matchId];
+      if (side === 'A' && field === 'ptsFor') {
+        entry.ptsForA = cleanVal;
+        entry.ptsAgstB = cleanVal;
+      } else if (side === 'A' && field === 'ptsAgst') {
+        entry.ptsAgstA = cleanVal;
+        entry.ptsForB = cleanVal;
+      } else if (side === 'B' && field === 'ptsFor') {
+        entry.ptsForB = cleanVal;
+        entry.ptsAgstA = cleanVal;
+      } else if (side === 'B' && field === 'ptsAgst') {
+        entry.ptsAgstB = cleanVal;
+        entry.ptsForA = cleanVal;
+      }
+      saveAppStateToLocalStorage();
+      renderTieBreakResultsView();
+      if (state.viewMode === 'postSectionBracket') {
+        renderKnockoutBracketView('postSectionBracket');
+      }
+    }
+
+    function getRankedTiedTeamsAfterPlayoff(tieGroupInfo) {
+      const priorityOrder = getActiveTieBreakOrder();
+      const statsMap = {};
+
+      tieGroupInfo.tiedGroup.forEach((entry, idx) => {
+        statsMap[entry.team.label] = {
+          team: entry.team,
+          originalIdx: idx,
+          sectionTeamCount: entry.sectionTeamCount,
+          headToHead: entry.headToHead,
+          matchPts: entry.matchPts,
+          wins: entry.wins,
+          draws: entry.draws,
+          losses: entry.losses,
+          endsWon: entry.endsWon,
+          ptsFor: entry.ptsFor,
+          ptsAgainst: entry.ptsAgainst,
+          playoffStats: {
+            wins: 0,
+            losses: 0,
+            ptsFor: 0,
+            ptsAgst: 0,
+            hasPlayed: false
+          }
+        };
+      });
+
+      tieGroupInfo.matchups.forEach(m => {
+        const data = tieBreakPlayoffStore[m.matchId];
+        if (!data) return;
+
+        const labelA = m.teamA.label;
+        const labelB = m.teamB.label;
+        const stA = statsMap[labelA];
+        const stB = statsMap[labelB];
+        if (!stA || !stB) return;
+
+        const hasAnyInput = !!(data.outcomeA || data.outcomeB || data.ptsForA !== '' || data.ptsAgstA !== '' || data.ptsForB !== '' || data.ptsAgstB !== '');
+        if (!hasAnyInput) return;
+
+        stA.playoffStats.hasPlayed = true;
+        stB.playoffStats.hasPlayed = true;
+
+        if (data.outcomeA === 'W' || data.outcomeB === 'L') {
+          stA.playoffStats.wins += 1;
+          stB.playoffStats.losses += 1;
+        } else if (data.outcomeA === 'L' || data.outcomeB === 'W') {
+          stB.playoffStats.wins += 1;
+          stA.playoffStats.losses += 1;
+        }
+
+        const pfA = parseInt(data.ptsForA, 10) || 0;
+        const paA = parseInt(data.ptsAgstA, 10) || 0;
+        const pfB = parseInt(data.ptsForB, 10) || 0;
+        const paB = parseInt(data.ptsAgstB, 10) || 0;
+
+        stA.playoffStats.ptsFor += pfA;
+        stA.playoffStats.ptsAgst += paA;
+        stB.playoffStats.ptsFor += pfB;
+        stB.playoffStats.ptsAgst += paB;
+      });
+
+      function comparePlayoffPerformanceOnly(a, b) {
+        if (b.playoffStats.wins !== a.playoffStats.wins) {
+          return b.playoffStats.wins - a.playoffStats.wins;
+        }
+        const diffA = a.playoffStats.ptsFor - a.playoffStats.ptsAgst;
+        const diffB = b.playoffStats.ptsFor - b.playoffStats.ptsAgst;
+        if (diffB !== diffA) {
+          return diffB - diffA;
+        }
+        if (b.playoffStats.ptsFor !== a.playoffStats.ptsFor) {
+          return b.playoffStats.ptsFor - a.playoffStats.ptsFor;
+        }
+        return 0;
+      }
+
+      const anyPlayoffPlayed = Object.values(statsMap).some(item => item.playoffStats.hasPlayed);
+
+      const sortedEntries = Object.values(statsMap).sort((a, b) => {
+        if (!anyPlayoffPlayed) {
+          return a.originalIdx - b.originalIdx;
+        }
+        const poCmp = comparePlayoffPerformanceOnly(a, b);
+        if (poCmp !== 0) return poCmp;
+        const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true);
+        if (cmp !== 0) return cmp;
+        return 0;
+      });
+
+      if (!anyPlayoffPlayed) {
+        sortedEntries.forEach(item => {
+          item.displayRank = '#?';
+          item.isQualified = false;
+        });
+        return sortedEntries;
+      }
+
+      let currentRank = 1;
+      for (let i = 0; i < sortedEntries.length; i++) {
+        if (i === 0) {
+          sortedEntries[i].displayRank = '#1';
+          continue;
+        }
+        const prev = sortedEntries[i - 1];
+        const curr = sortedEntries[i];
+        const separatedByPlayoff = comparePlayoffPerformanceOnly(prev, curr) !== 0;
+        if (separatedByPlayoff) {
+          currentRank = i + 1;
+          curr.displayRank = `#${currentRank}`;
+        } else {
+          curr.displayRank = '#?';
+          if (prev.displayRank === '#1' && i === 1) {
+            prev.displayRank = '#?';
+          }
+        }
+      }
+
+      sortedEntries.forEach((item, idx) => {
+        item.isQualified = item.displayRank !== '#?' && (idx + 1) <= group.remainingQualifyingSpots;
+      });
+
+      return sortedEntries;
+    }
+
+    function renderTieBreakResultsView() {
+      const container = document.getElementById('tieBreakResultsContainer');
+      if (!container) return;
+
+      if (state.selectedTournamentFormat !== 'sectionKnockout') {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm text-center space-y-2">
+            <div class="text-sm font-extrabold text-slate-900">Tie Break Results</div>
+            <p class="text-xs font-medium text-slate-500">
+              Available only when Tournament Format is set to Section Play + Knockout Bracket.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const triggeredGroups = getTriggeredSectionPlayTieBreaks();
+      if (triggeredGroups.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm text-center space-y-2">
+            <div class="text-sm font-extrabold text-slate-900">Tie Break Results (1 End Play Off)</div>
+            <p class="text-xs font-medium text-slate-500">
+              No 1-end tie break is currently triggered. A 1-end tie break automatically populates here when all matches in a section have results entered and tied teams require A one end Play Off at the qualifying cut-off.
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      const priorityOrder = getActiveTieBreakOrder();
+      const prioritySummary = priorityOrder
+        .map((k, idx) => `${idx + 1}. ${(TIE_BREAK_ITEMS[k] && TIE_BREAK_ITEMS[k].label) || k}`)
+        .join(' → ');
+
+      let cardsHTML = `
+        <div class="no-print bg-white border border-orange-200 rounded-2xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <i class="ph-bold ph-scales text-orange-600 text-lg"></i>
+            <span class="text-sm font-extrabold text-slate-900">Tie Break Results — 1 End Play Off</span>
+            <span class="text-[11px] font-bold text-orange-900 bg-orange-100 border border-orange-300 px-2.5 py-0.5 rounded-full">
+              Auto-Populated Tied Matchups
+            </span>
+          </div>
+          <button type="button" onclick="printCurrentScheduleView()" class="bg-slate-800 hover:bg-slate-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shadow-xs inline-flex items-center space-x-1.5">
+            <i class="ph-bold ph-printer"></i>
+            <span>Print</span>
+          </button>
+        </div>
+      `;
+
+      triggeredGroups.forEach((group) => {
+        const rankedTied = getRankedTiedTeamsAfterPlayoff(group);
+        const qualifyingLabels = new Set(
+          rankedTied.filter(item => item.isQualified).map(item => item.team.label)
+        );
+
+        let matchupRowsHTML = '';
+        group.matchups.forEach((m, mIdx) => {
+          const data = tieBreakPlayoffStore[m.matchId] || {
+            outcomeA: '',
+            outcomeB: '',
+            ptsForA: '',
+            ptsAgstA: '',
+            ptsForB: '',
+            ptsAgstB: ''
+          };
+
+          const wAClass = data.outcomeA === 'W'
+            ? 'bg-emerald-600 text-white font-extrabold shadow-xs'
+            : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-800 font-semibold';
+          const lAClass = data.outcomeA === 'L'
+            ? 'bg-rose-600 text-white font-extrabold shadow-xs'
+            : 'bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-800 font-semibold';
+
+          const wBClass = data.outcomeB === 'W'
+            ? 'bg-emerald-600 text-white font-extrabold shadow-xs'
+            : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-800 font-semibold';
+          const lBClass = data.outcomeB === 'L'
+            ? 'bg-rose-600 text-white font-extrabold shadow-xs'
+            : 'bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-800 font-semibold';
+
+          const rankEntryA = rankedTied.find(r => r.team.label === m.teamA.label);
+          const rankEntryB = rankedTied.find(r => r.team.label === m.teamB.label);
+          const rankA = rankEntryA ? rankEntryA.displayRank : '#?';
+          const rankB = rankEntryB ? rankEntryB.displayRank : '#?';
+
+          matchupRowsHTML += `
+            <tr class="hover:bg-slate-50/80 transition-colors">
+              <td class="p-2 border-r border-slate-100 font-extrabold text-slate-900">
+                <div class="flex items-center justify-between gap-1">
+                  <span>${m.teamA.label}</span>
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${qualifyingLabels.has(m.teamA.label) ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-600'}">${rankA}</span>
+                </div>
+              </td>
+              <td class="p-2 border-r border-slate-100 text-center font-extrabold text-emerald-800">Section ${group.sectionLetter}</td>
+              <td class="p-2 border-r border-slate-100 font-bold text-slate-800">${m.teamB.label}</td>
+              <td class="p-2 border-r border-slate-100 text-center">
+                <div class="inline-flex items-center space-x-1 justify-center">
+                  <button type="button" onclick="setTieBreakMatchOutcome('${m.matchId}', 'A', 'W')" class="w-6 h-6 rounded text-xs transition ${wAClass}">W</button>
+                  <button type="button" onclick="setTieBreakMatchOutcome('${m.matchId}', 'A', 'L')" class="w-6 h-6 rounded text-xs transition ${lAClass}">L</button>
+                </div>
+              </td>
+              <td class="p-2 border-r border-slate-100 text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${data.ptsForA || ''}"
+                  placeholder="0"
+                  oninput="setTieBreakMatchPoints('${m.matchId}', 'A', 'ptsFor', this.value)"
+                  class="w-14 text-center bg-slate-50 border border-slate-300 focus:bg-white focus:border-bowls-700 rounded py-1 text-xs font-bold text-slate-800 outline-none transition"
+                />
+              </td>
+              <td class="p-2 text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${data.ptsAgstA || ''}"
+                  placeholder="0"
+                  oninput="setTieBreakMatchPoints('${m.matchId}', 'A', 'ptsAgst', this.value)"
+                  class="w-14 text-center bg-slate-50 border border-slate-300 focus:bg-white focus:border-bowls-700 rounded py-1 text-xs font-bold text-slate-800 outline-none transition"
+                />
+              </td>
+            </tr>
+            <tr class="hover:bg-slate-50/80 transition-colors bg-slate-50/40">
+              <td class="p-2 border-r border-slate-100 font-extrabold text-slate-900">
+                <div class="flex items-center justify-between gap-1">
+                  <span>${m.teamB.label}</span>
+                  <span class="text-[10px] font-black px-1.5 py-0.5 rounded ${qualifyingLabels.has(m.teamB.label) ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-slate-100 text-slate-600'}">${rankB}</span>
+                </div>
+              </td>
+              <td class="p-2 border-r border-slate-100 text-center font-extrabold text-emerald-800">Section ${group.sectionLetter}</td>
+              <td class="p-2 border-r border-slate-100 font-bold text-slate-800">${m.teamA.label}</td>
+              <td class="p-2 border-r border-slate-100 text-center">
+                <div class="inline-flex items-center space-x-1 justify-center">
+                  <button type="button" onclick="setTieBreakMatchOutcome('${m.matchId}', 'B', 'W')" class="w-6 h-6 rounded text-xs transition ${wBClass}">W</button>
+                  <button type="button" onclick="setTieBreakMatchOutcome('${m.matchId}', 'B', 'L')" class="w-6 h-6 rounded text-xs transition ${lBClass}">L</button>
+                </div>
+              </td>
+              <td class="p-2 border-r border-slate-100 text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${data.ptsForB || ''}"
+                  placeholder="0"
+                  oninput="setTieBreakMatchPoints('${m.matchId}', 'B', 'ptsFor', this.value)"
+                  class="w-14 text-center bg-slate-50 border border-slate-300 focus:bg-white focus:border-bowls-700 rounded py-1 text-xs font-bold text-slate-800 outline-none transition"
+                />
+              </td>
+              <td class="p-2 text-center">
+                <input type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${data.ptsAgstB || ''}"
+                  placeholder="0"
+                  oninput="setTieBreakMatchPoints('${m.matchId}', 'B', 'ptsAgst', this.value)"
+                  class="w-14 text-center bg-slate-50 border border-slate-300 focus:bg-white focus:border-bowls-700 rounded py-1 text-xs font-bold text-slate-800 outline-none transition"
+                />
+              </td>
+            </tr>
+          `;
+        });
+
+        const rankingsChipsHTML = rankedTied.map((item) => {
+          const isQual = !!item.isQualified;
+          const diff = item.playoffStats.ptsFor - item.playoffStats.ptsAgst;
+          return `
+            <div class="px-2.5 py-1.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${isQual ? 'bg-emerald-50 border-emerald-300 text-emerald-950' : 'bg-slate-50 border-slate-200 text-slate-700'}">
+              <span>${item.displayRank} ${item.team.label} (${item.playoffStats.wins}W-${item.playoffStats.losses}L, ${diff >= 0 ? `+${diff}` : diff} diff, ${item.playoffStats.ptsFor} PF)</span>
+              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded ${isQual ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'}">
+                ${isQual ? 'QUALIFIES' : 'UNDECIDED'}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        cardsHTML += `
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-3 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-bowls-900 text-white font-bold text-xs tracking-wide">
+                  Section ${group.sectionLetter}
+                </span>
+                <span class="text-sm font-extrabold text-slate-900">
+                  1 End Play Off (${group.tiedLabels.join(' vs ')})
+                </span>
+                <span class="text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full">
+                  ${group.remainingQualifyingSpots} Qualifying Spot${group.remainingQualifyingSpots === 1 ? '' : 's'} Remaining
+                </span>
+              </div>
+              <div class="text-[11px] font-semibold text-slate-500">
+                Priority: ${prioritySummary}
+              </div>
+            </div>
+
+            <div class="bg-white p-1.5 sm:p-2.5 rounded-xl border-2 border-emerald-600/30 ring-1 ring-emerald-600/10 shadow-sm overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse min-w-[540px]">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600 font-extrabold border-b border-slate-200 text-[10px] sm:text-xs uppercase">
+                    <th class="p-2 border-r border-slate-200">Team Name</th>
+                    <th class="p-2 border-r border-slate-200 text-center">Section</th>
+                    <th class="p-2 border-r border-slate-200">Opposition Team</th>
+                    <th class="p-2 border-r border-slate-200 text-center">W / L</th>
+                    <th class="p-2 border-r border-slate-200 text-center">Pts For</th>
+                    <th class="p-2 text-center">Pts Agst</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-slate-700 font-medium">
+                  ${matchupRowsHTML}
+                </tbody>
+              </table>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">
+                Play Off Standings &amp; Bracket Qualification Order
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${rankingsChipsHTML}
+              </div>
+            </div>
+          </div>
+        `;
+      });
+
+      container.innerHTML = cardsHTML;
+    }
+
+    function checkSectionPlayTieBreakWarning() {
+      const modal = document.getElementById('tieBreakEndModal');
+      const messagesContainer = document.getElementById('tieBreakEndModalMessages');
+      if (!modal || !messagesContainer) return;
+
+      if (state.selectedTournamentFormat !== 'sectionKnockout') {
+        activeTieBreakSignature = '';
+        lastDismissedTieBreakSignature = '';
+        modal.classList.add('hidden');
+        return;
+      }
+
+      const triggeredGroups = getTriggeredSectionPlayTieBreaks();
+      const priorityOrder = getActiveTieBreakOrder();
+
+      const tieBreakMessages = [];
+      const signatureParts = [];
+
+      triggeredGroups.forEach((group) => {
+        const formattedTeams = formatTeamNamesList(group.tiedLabels);
+        tieBreakMessages.push(
+          `Section ${group.sectionLetter}: ${formattedTeams} tied for ${group.remainingQualifyingSpots} qualifying spot${group.remainingQualifyingSpots === 1 ? '' : 's'}.`
+        );
+        signatureParts.push(
+          `${group.sectionLetter}:${group.tiedLabels.join(',')}:${group.remainingQualifyingSpots}:${group.cutoffStats.matchPts}:${group.cutoffStats.wins}:${group.cutoffStats.endsWon}:${group.cutoffStats.ptsFor}:${group.cutoffStats.ptsAgainst}:${priorityOrder.join('>')}`
+        );
       });
 
       if (tieBreakMessages.length === 0) {
@@ -4805,6 +5262,12 @@
         const { targetTotalSpots, perSectionSpots } = calculateAdjustedSectionQualifyingSpots(allTeamsCount, sectionCount, qualCount);
 
         const sectionsStandings = getSectionPlayStandingsBySection();
+        const triggeredTieBreaks = getTriggeredSectionPlayTieBreaks();
+        const tieBreakBySection = {};
+        triggeredTieBreaks.forEach(tb => {
+          tieBreakBySection[tb.sectionLetter] = tb;
+        });
+
         const qualifiers = [];
         const baseSectionSize = Math.floor(allTeamsCount / sectionCount);
         const extraTeams = allTeamsCount % sectionCount;
@@ -4820,8 +5283,24 @@
           const rankedEntries = secStanding ? secStanding.rankedTeams : [];
           const hasAnyResult = rankedEntries.some(e => e.matchPts > 0 || e.wins > 0 || e.draws > 0 || e.losses > 0 || e.ptsFor > 0 || e.ptsAgainst > 0 || e.endsWon > 0);
 
+          let effectiveRankedEntries = rankedEntries;
+          const tbInfo = tieBreakBySection[sectionLetter];
+          if (tbInfo && secStanding && secStanding.allResultsEntered) {
+            const rankedPlayoffTied = getRankedTiedTeamsAfterPlayoff(tbInfo);
+            const tiedSet = new Set(tbInfo.tiedLabels);
+            let playoffCursor = 0;
+            effectiveRankedEntries = rankedEntries.map(entry => {
+              if (tiedSet.has(entry.team.label) && playoffCursor < rankedPlayoffTied.length) {
+                const replacement = rankedPlayoffTied[playoffCursor];
+                playoffCursor += 1;
+                return replacement;
+              }
+              return entry;
+            });
+          }
+
           for (let q = 0; q < spotsInSec; q++) {
-            const rankedEntry = rankedEntries[q];
+            const rankedEntry = effectiveRankedEntries[q];
             const t = (hasAnyResult && rankedEntry) ? rankedEntry.team : secTeams[q];
             if (t) {
               qualifiers.push({
@@ -5551,6 +6030,7 @@
         renderSectionPlayView();
         if (sectionPlay) sectionPlay.classList.remove('hidden');
       } else if (effectiveMode === 'tieBreakResults') {
+        renderTieBreakResultsView();
         if (tieBreakResultsContainer) tieBreakResultsContainer.classList.remove('hidden');
       } else if (isRoundRobin) {
         if (cards) cards.classList.remove('hidden');
