@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v162
+              v163
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -723,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 162 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 163 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -794,7 +794,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v162';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v163';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -1018,7 +1018,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 162,
+          version: 163,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -1687,7 +1687,7 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 162,
+        version: 163,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
@@ -2392,30 +2392,24 @@
           if (bestSlotIndex === -1) {
             bestSlotIndex = roundFixtures.length % (availableRinkSlots.length || 1);
           }
-
+          const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 'A', rink: 1 };
           assignedRinkIndices.add(bestSlotIndex);
-          const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 1, rink: 1 };
-          const chosenKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
 
-          teamRinkUsageHistory[teamA.label][chosenKey] = (teamRinkUsageHistory[teamA.label][chosenKey] || 0) + 1;
-          teamRinkUsageHistory[teamB.label][chosenKey] = (teamRinkUsageHistory[teamB.label][chosenKey] || 0) + 1;
+          const rinkKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
+          teamRinkUsageHistory[teamA.label][rinkKey] = (teamRinkUsageHistory[teamA.label][rinkKey] || 0) + 1;
+          teamRinkUsageHistory[teamB.label][rinkKey] = (teamRinkUsageHistory[teamB.label][rinkKey] || 0) + 1;
 
-          const bowlDistA = calculateEqualTeamBowlDistribution(format.targetTeamSize, format.bowlsPerPlayer, teamA.playerCount);
-          const bowlDistB = calculateEqualTeamBowlDistribution(format.targetTeamSize, format.bowlsPerPlayer, teamB.playerCount);
-
-          teamA.bowlDist = bowlDistA;
-          teamB.bowlDist = bowlDistB;
-
-          let note = `Equal Game Bowls: ${bowlDistA.totalTeamBowls} Bowls per Team (Max 4 bowls/player constraint verified).`;
+          const distA = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamA.playerCount);
+          const distB = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamB.playerCount);
 
           roundFixtures.push({
             round,
             greenNumber: chosenSlot.green,
             rinkNumber: chosenSlot.rink,
-            teamA,
-            teamB,
+            teamA: { ...teamA, bowlDist: distA },
+            teamB: { ...teamB, bowlDist: distB },
             isBye: false,
-            note
+            note: `${format.targetTeamSize * format.bowlsPerPlayer} total bowls per team • Equalized across players (max 4 bowls/player).`
           });
         }
 
@@ -4143,11 +4137,14 @@
             ptsFor,
             ptsAgainst
           };
-        }).sort((a, b) => {
-          const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true);
+        });
+
+        // Sort using full tied-group context for head-to-head winner bias
+        rankedTeams.sort((a, b) => {
+          const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true, rankedTeams);
           if (cmp !== 0) return cmp;
           return a.originalIdx - b.originalIdx;
-        }).sort((a, b) => compareEntriesByTieBreakOrder(a, b, priorityOrder, true));
+        });
 
         sectionsData.push({
           sectionLetter: sec.sectionLetter,
@@ -4159,7 +4156,77 @@
       return sectionsData;
     }
 
-    function compareEntriesByTieBreakOrder(a, b, priorityOrder, isSectionPlayContext = true) {
+    function getTiedGroupEntries(entry, allRankedEntries) {
+      if (!entry || !Array.isArray(allRankedEntries) || allRankedEntries.length === 0) {
+        return entry ? [entry] : [];
+      }
+      return allRankedEntries.filter(candidate => areSectionTeamsTiedOnAllCriteria(candidate, entry));
+    }
+
+    function resolveHeadToHeadWinnerBiasForGroup(tiedGroup) {
+      if (!Array.isArray(tiedGroup) || tiedGroup.length < 2) {
+        return { applies: false, orderMap: null };
+      }
+
+      // Every pair among all tied teams must have a recorded match result against each other
+      for (let i = 0; i < tiedGroup.length; i++) {
+        const labelA = tiedGroup[i].team.label;
+        const h2hA = tiedGroup[i].headToHead || {};
+        for (let j = 0; j < tiedGroup.length; j++) {
+          if (i === j) continue;
+          const labelB = tiedGroup[j].team.label;
+          const outcomeA = h2hA[labelB];
+          if (outcomeA !== 'W' && outcomeA !== 'D' && outcomeA !== 'L') {
+            return { applies: false, orderMap: null };
+          }
+        }
+      }
+
+      if (tiedGroup.length === 2) {
+        const teamA = tiedGroup[0];
+        const teamB = tiedGroup[1];
+        const resA = (teamA.headToHead || {})[teamB.team.label];
+        const resB = (teamB.headToHead || {})[teamA.team.label];
+        if (resA === 'W' && resB === 'L') {
+          return {
+            applies: true,
+            orderMap: { [teamA.team.label]: 0, [teamB.team.label]: 1 }
+          };
+        }
+        if (resB === 'W' && resA === 'L') {
+          return {
+            applies: true,
+            orderMap: { [teamB.team.label]: 0, [teamA.team.label]: 1 }
+          };
+        }
+        return { applies: false, orderMap: null };
+      }
+
+      // For 3+ tied teams, check whether a single clear winner beat every other tied team
+      const clearWinner = tiedGroup.find(candidate =>
+        tiedGroup.every(other =>
+          other.team.label === candidate.team.label ||
+          (candidate.headToHead && candidate.headToHead[other.team.label] === 'W')
+        )
+      );
+
+      if (!clearWinner) {
+        return { applies: false, orderMap: null };
+      }
+
+      const orderMap = {};
+      orderMap[clearWinner.team.label] = 0;
+      let nextIdx = 1;
+      tiedGroup.forEach(item => {
+        if (item.team.label !== clearWinner.team.label) {
+          orderMap[item.team.label] = nextIdx++;
+        }
+      });
+
+      return { applies: true, orderMap };
+    }
+
+    function compareEntriesByTieBreakOrder(a, b, priorityOrder, isSectionPlayContext = true, contextPool = null) {
       const diffA = a.ptsFor - a.ptsAgainst;
       const diffB = b.ptsFor - b.ptsAgainst;
 
@@ -4176,10 +4243,17 @@
           }
         } else if (criterion === 'head_to_head_winner') {
           if (isSectionPlayContext && a.headToHead && b.headToHead) {
-            const resAtoB = a.headToHead[b.team.label];
-            const resBtoA = b.headToHead[a.team.label];
-            if (resAtoB === 'W' && resBtoA === 'L') return -1;
-            if (resBtoA === 'W' && resAtoB === 'L') return 1;
+            const group = Array.isArray(contextPool)
+              ? getTiedGroupEntries(a, contextPool)
+              : [a, b];
+            const h2hResolution = resolveHeadToHeadWinnerBiasForGroup(group);
+            if (h2hResolution.applies && h2hResolution.orderMap) {
+              const rankA = h2hResolution.orderMap[a.team.label];
+              const rankB = h2hResolution.orderMap[b.team.label];
+              if (rankA !== undefined && rankB !== undefined && rankA !== rankB) {
+                return rankA - rankB;
+              }
+            }
           }
         } else if (criterion === 'winning_ends') {
           if (b.endsWon !== a.endsWon) return b.endsWon - a.endsWon;
@@ -4193,14 +4267,14 @@
             const poDiffA = poA.ptsFor - poA.ptsAgst;
             const poDiffB = poB.ptsFor - poB.ptsAgst;
             if (poDiffB !== poDiffA) return poDiffB - poDiffA;
-            if (poB.ptsFor !== poA.ptsFor) return poB.ptsFor - poA.ptsFor;
+            if (poB.ptsFor !== poA.ptsFor) return poB.ptsFor - a.ptsFor;
           }
         }
       }
       return 0;
     }
 
-    function doesCriterionBreakTieBetweenEntries(a, b, criterion, isSectionPlayContext = true) {
+    function doesCriterionBreakTieBetweenEntries(a, b, criterion, isSectionPlayContext = true, contextPool = null) {
       if (!a || !b) return false;
       const diffA = a.ptsFor - a.ptsAgainst;
       const diffB = b.ptsFor - b.ptsAgainst;
@@ -4213,31 +4287,36 @@
       }
       if (criterion === 'head_to_head_winner') {
         if (!isSectionPlayContext || !a.headToHead || !b.headToHead) return false;
-        const resAtoB = a.headToHead[b.team.label];
-        const resBtoA = b.headToHead[a.team.label];
-        return (resAtoB === 'W' && resBtoA === 'L') || (resBtoA === 'W' && resAtoB === 'L');
+        const group = Array.isArray(contextPool)
+          ? getTiedGroupEntries(a, contextPool)
+          : [a, b];
+        const h2hResolution = resolveHeadToHeadWinnerBiasForGroup(group);
+        if (!h2hResolution.applies || !h2hResolution.orderMap) return false;
+        const rankA = h2hResolution.orderMap[a.team.label];
+        const rankB = h2hResolution.orderMap[b.team.label];
+        return rankA !== undefined && rankB !== undefined && rankA !== rankB;
       }
       if (criterion === 'winning_ends') return a.endsWon !== b.endsWon;
       if (criterion === 'points_for') return a.ptsFor !== b.ptsFor;
       return false;
     }
 
-    function getFirstDifferingCriterionBetweenEntries(a, b, priorityOrder, isSectionPlayContext = true) {
+    function getFirstDifferingCriterionBetweenEntries(a, b, priorityOrder, isSectionPlayContext = true, contextPool = null) {
       for (const criterion of priorityOrder) {
         if (criterion === 'one_end_play_off') return 'one_end_play_off';
-        if (doesCriterionBreakTieBetweenEntries(a, b, criterion, isSectionPlayContext)) {
+        if (doesCriterionBreakTieBetweenEntries(a, b, criterion, isSectionPlayContext, contextPool)) {
           return criterion;
         }
       }
       return 'one_end_play_off';
     }
 
-    function areSectionTeamsTiedOnAllCriteria(a, b) {
+    function areSectionTeamsTiedOnAllCriteria(a, b, contextPool = null) {
       if (!a || !b) return false;
       const priorityOrder = getActiveTieBreakOrder();
       for (const criterion of priorityOrder) {
         if (criterion === 'one_end_play_off') break;
-        if (doesCriterionBreakTieBetweenEntries(a, b, criterion, true)) {
+        if (doesCriterionBreakTieBetweenEntries(a, b, criterion, true, contextPool)) {
           return false;
         }
       }
@@ -4282,14 +4361,14 @@
         const cutoffTeam = rankedTeams[spotsInSection - 1];
         const firstOutTeam = rankedTeams[spotsInSection];
 
-        const firstDiffering = getFirstDifferingCriterionBetweenEntries(cutoffTeam, firstOutTeam, priorityOrder, true);
-        if (firstDiffering === 'one_end_play_off' && areSectionTeamsTiedOnAllCriteria(cutoffTeam, firstOutTeam)) {
-          const tiedGroup = rankedTeams.filter(entry => areSectionTeamsTiedOnAllCriteria(entry, cutoffTeam));
+        const firstDiffering = getFirstDifferingCriterionBetweenEntries(cutoffTeam, firstOutTeam, priorityOrder, true, rankedTeams);
+        if (firstDiffering === 'one_end_play_off' && areSectionTeamsTiedOnAllCriteria(cutoffTeam, firstOutTeam, rankedTeams)) {
+          const tiedGroup = rankedTeams.filter(entry => areSectionTeamsTiedOnAllCriteria(entry, cutoffTeam, rankedTeams));
           if (tiedGroup.length >= 2) {
             const tiedLabels = tiedGroup.map(entry => entry.team.label);
             const spotsBeforeTie = rankedTeams
               .slice(0, spotsInSection)
-              .filter(entry => !areSectionTeamsTiedOnAllCriteria(entry, cutoffTeam)).length;
+              .filter(entry => !areSectionTeamsTiedOnAllCriteria(entry, cutoffTeam, rankedTeams)).length;
             const remainingQualifyingSpots = Math.max(1, spotsInSection - spotsBeforeTie);
 
             const matchups = [];
@@ -4421,9 +4500,25 @@
         };
       });
 
+      let allMatchupsComplete = Array.isArray(tieGroupInfo.matchups) && tieGroupInfo.matchups.length > 0;
+
       tieGroupInfo.matchups.forEach(m => {
         const data = tieBreakPlayoffStore[m.matchId];
-        if (!data) return;
+        if (!data) {
+          allMatchupsComplete = false;
+          return;
+        }
+
+        const hasOutcomeA = data.outcomeA === 'W' || data.outcomeA === 'L';
+        const hasOutcomeB = data.outcomeB === 'W' || data.outcomeB === 'L';
+        const hasPtsForA = data.ptsForA !== '' && data.ptsForA !== undefined && data.ptsForA !== null;
+        const hasPtsAgstA = data.ptsAgstA !== '' && data.ptsAgstA !== undefined && data.ptsAgstA !== null;
+        const hasPtsForB = data.ptsForB !== '' && data.ptsForB !== undefined && data.ptsForB !== null;
+        const hasPtsAgstB = data.ptsAgstB !== '' && data.ptsAgstB !== undefined && data.ptsAgstB !== null;
+
+        if (!hasOutcomeA || !hasOutcomeB || !hasPtsForA || !hasPtsAgstA || !hasPtsForB || !hasPtsAgstB) {
+          allMatchupsComplete = false;
+        }
 
         const labelA = m.teamA.label;
         const labelB = m.teamB.label;
@@ -4431,7 +4526,7 @@
         const stB = statsMap[labelB];
         if (!stA || !stB) return;
 
-        const hasAnyInput = !!(data.outcomeA || data.outcomeB || data.ptsForA !== '' || data.ptsAgstA !== '' || data.ptsForB !== '' || data.ptsAgstB !== '');
+        const hasAnyInput = !!(data.outcomeA || data.outcomeB || hasPtsForA || hasPtsAgstA || hasPtsForB || hasPtsAgstB);
         if (!hasAnyInput) return;
 
         stA.playoffStats.hasPlayed = true;
@@ -4488,6 +4583,7 @@
         sortedEntries.forEach(item => {
           item.displayRank = '#?';
           item.isQualified = false;
+          item.allPlayoffsComplete = false;
         });
         return sortedEntries;
       }
@@ -4513,7 +4609,8 @@
       }
 
       sortedEntries.forEach((item, idx) => {
-        item.isQualified = item.displayRank !== '#?' && (idx + 1) <= group.remainingQualifyingSpots;
+        item.allPlayoffsComplete = allMatchupsComplete;
+        item.isQualified = allMatchupsComplete && item.displayRank !== '#?' && (idx + 1) <= tieGroupInfo.remainingQualifyingSpots;
       });
 
       return sortedEntries;
@@ -5288,11 +5385,18 @@
           if (tbInfo && secStanding && secStanding.allResultsEntered) {
             const rankedPlayoffTied = getRankedTiedTeamsAfterPlayoff(tbInfo);
             const tiedSet = new Set(tbInfo.tiedLabels);
+            const hasCompletePlayoffResults = rankedPlayoffTied.length > 0 && rankedPlayoffTied.every(item => item.allPlayoffsComplete);
             let playoffCursor = 0;
             effectiveRankedEntries = rankedEntries.map(entry => {
               if (tiedSet.has(entry.team.label) && playoffCursor < rankedPlayoffTied.length) {
                 const replacement = rankedPlayoffTied[playoffCursor];
                 playoffCursor += 1;
+                if (!hasCompletePlayoffResults) {
+                  return {
+                    ...replacement,
+                    pendingPlayoffTie: true
+                  };
+                }
                 return replacement;
               }
               return entry;
@@ -5301,7 +5405,7 @@
 
           for (let q = 0; q < spotsInSec; q++) {
             const rankedEntry = effectiveRankedEntries[q];
-            const t = (hasAnyResult && rankedEntry) ? rankedEntry.team : secTeams[q];
+            const t = (hasAnyResult && rankedEntry && !rankedEntry.pendingPlayoffTie && rankedEntry.isQualified !== false) ? rankedEntry.team : null;
             if (t) {
               qualifiers.push({
                 ...t,
@@ -5327,6 +5431,12 @@
         const distResult = calculateKnockoutTeamDistribution();
         teams = distResult.teams;
         ruleAppliedText = distResult.ruleUsed;
+      }
+
+      if (isPostSection && teams.length < 2) {
+        container.innerHTML = `<div class="p-6 text-center text-slate-400 italic">No teams have qualified into the Post Section Play Knockout Brackets yet. Enter section play results to determine rankings and qualifiers.</div>`;
+        updateBracketTopScrollbarWidth();
+        return;
       }
 
       if (teams.length < 2) {
