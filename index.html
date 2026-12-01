@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v166
+              v167
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -723,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 166 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 167 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -794,7 +794,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v166';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v167';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -1018,7 +1018,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 166,
+          version: 167,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -1687,7 +1687,7 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 166,
+        version: 167,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
@@ -3186,9 +3186,12 @@
       if (rawSetting !== 'bestMatch') {
         sectionSize = Math.max(2, parseInt(rawSetting, 10) || 4);
         numSections = Math.max(1, Math.ceil(teams.length / sectionSize));
+        const baseSectionSize = Math.floor(teams.length / numSections);
+        const extraTeams = teams.length % numSections;
         for (let s = 0; s < numSections; s++) {
           const sectionLetter = String.fromCharCode(65 + s);
-          const sectionTeams = teams.slice(teamCursor, teamCursor + sectionSize);
+          const countForThisSection = baseSectionSize + (s < extraTeams ? 1 : 0);
+          const sectionTeams = teams.slice(teamCursor, teamCursor + countForThisSection);
           teamCursor += sectionTeams.length;
           largestSectionCount = Math.max(largestSectionCount, sectionTeams.length);
           smallestSectionCount = Math.min(smallestSectionCount, sectionTeams.length);
