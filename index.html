@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v165
+              v166
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -723,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 165 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 166 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -794,7 +794,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v165';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v166';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -1018,7 +1018,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 165,
+          version: 166,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -1687,7 +1687,7 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 165,
+        version: 166,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
@@ -2992,6 +2992,7 @@
       const sectionEffectiveEntries = [];
       const nonQualifiedPool = [];
       let allSectionsComplete = standings.length > 0;
+      let allPlayoffsComplete = true;
       let anyResultEntered = false;
       let allocatedSpotsCount = 0;
 
@@ -3012,6 +3013,9 @@
           const rankedPlayoffTied = getRankedTiedTeamsAfterPlayoff(tbInfo);
           const tiedSet = new Set(tbInfo.tiedLabels);
           const hasCompletePlayoffResults = rankedPlayoffTied.length > 0 && rankedPlayoffTied.every(item => item.allPlayoffsComplete);
+          if (!hasCompletePlayoffResults) {
+            allPlayoffsComplete = false;
+          }
           let playoffCursor = 0;
           effectiveRankedEntries = rankedEntries.map(entry => {
             if (tiedSet.has(entry.team.label) && playoffCursor < rankedPlayoffTied.length) {
@@ -3032,6 +3036,8 @@
         sectionEffectiveEntries.push(effectiveRankedEntries);
       }
 
+      const qualificationDetermined = allSectionsComplete && allPlayoffsComplete;
+
       const sectionCountForTeam = {};
       sectionEffectiveEntries.forEach((entries, sIdx) => {
         const secStanding = standings[sIdx];
@@ -3047,7 +3053,7 @@
         const baseSpots = resolvedPerSectionSpots[s] || 0;
         for (let idx = 0; idx < entries.length; idx++) {
           const entry = entries[idx];
-          const canAutoQualify = anyResultEntered && !entry.pendingPlayoffTie && entry.isQualified !== false;
+          const canAutoQualify = qualificationDetermined && !entry.pendingPlayoffTie && entry.isQualified !== false;
           if (idx < baseSpots) {
             if (canAutoQualify) {
               allocatedSpotsCount += 1;
@@ -3066,7 +3072,7 @@
 
       const remainingLeftoverSpots = Math.max(0, targetTotalSpots - allocatedSpotsCount);
 
-      if (allSectionsComplete && anyResultEntered && remainingLeftoverSpots > 0 && nonQualifiedPool.length > 0) {
+      if (qualificationDetermined && remainingLeftoverSpots > 0 && nonQualifiedPool.length > 0) {
         const priorityOrder = getActiveTieBreakOrder();
         const rankedPool = [...nonQualifiedPool].sort((a, b) => {
           const sameSection = a.sectionIndex === b.sectionIndex;
@@ -3110,6 +3116,8 @@
         perSectionSpots: resolvedPerSectionSpots,
         sectionEffectiveEntries,
         allSectionsComplete,
+        allPlayoffsComplete,
+        qualificationDetermined,
         anyResultEntered
       };
     }
@@ -3267,7 +3275,12 @@
         return;
       }
 
-      const { targetTotalSpots, perSectionSpots } = getResolvedSectionQualifyingAllocations();
+      const {
+        targetTotalSpots,
+        perSectionSpots,
+        sectionEffectiveEntries,
+        qualificationDetermined
+      } = getResolvedSectionQualifyingAllocations();
       const sectionsStandings = getSectionPlayStandingsBySection();
 
       if (badge) {
@@ -3282,7 +3295,9 @@
         const secStanding = sectionsStandings[s];
         const paddedSec = paddedSections[s];
         const sectionLetter = secStanding ? secStanding.sectionLetter : String.fromCharCode(65 + s);
-        const rankedEntries = secStanding ? secStanding.rankedTeams : [];
+        const rankedEntries = (qualificationDetermined && sectionEffectiveEntries[s])
+          ? sectionEffectiveEntries[s]
+          : (secStanding ? secStanding.rankedTeams : []);
         const spotsInThisSection = perSectionSpots[s] || 0;
         const byeEntries = (sectionsHaveUnequalCounts && paddedSec)
           ? paddedSec.teams.filter(t => t.isBye)
@@ -3294,7 +3309,7 @@
           const teamIdx = parseTeamIndexFromLabel(team.label);
           const skipName = masterRoster[teamIdx] && masterRoster[teamIdx][0] ? masterRoster[teamIdx][0].trim() : '';
           const skipBadge = skipName ? `<span class="text-purple-700 font-extrabold ml-1">(${skipName.toUpperCase()})</span>` : '';
-          const isQualSlot = rankIdx < spotsInThisSection;
+          const isQualSlot = qualificationDetermined && rankIdx < spotsInThisSection && !entry.pendingPlayoffTie && entry.isQualified !== false;
           const bowlsBreakdown = team.bowlDist ? `${team.bowlDist.totalTeamBowls} (${team.bowlDist.perPlayerBowls.join('/')})` : `${totalTeamBowls}`;
 
           teamRowsHTML += `
@@ -5533,40 +5548,69 @@
           targetTotalSpots,
           perSectionSpots,
           sectionEffectiveEntries,
-          anyResultEntered: hasAnyResult
+          qualificationDetermined
         } = getResolvedSectionQualifyingAllocations();
 
         const qualifiers = [];
-        const baseSectionSize = Math.floor(allTeamsCount / sectionCount);
-        const extraTeams = allTeamsCount % sectionCount;
-        let cursor = 0;
 
-        for (let s = 0; s < sectionCount; s++) {
-          const sectionLetter = String.fromCharCode(65 + s);
-          const countForThisSection = baseSectionSize + (s < extraTeams ? 1 : 0);
-          cursor += countForThisSection;
-          const spotsInSec = perSectionSpots[s] || 0;
-          const effectiveRankedEntries = sectionEffectiveEntries[s] || [];
+        if (!qualificationDetermined) {
+          for (let i = 0; i < targetTotalSpots; i++) {
+            qualifiers.push({
+              label: 'TBD',
+              displayLabel: 'TBD',
+              isTBD: true
+            });
+          }
+        } else {
+          for (let s = 0; s < sectionCount; s++) {
+            const sectionLetter = String.fromCharCode(65 + s);
+            const spotsInSec = perSectionSpots[s] || 0;
+            const effectiveRankedEntries = sectionEffectiveEntries[s] || [];
 
-          for (let q = 0; q < spotsInSec; q++) {
-            const rankedEntry = effectiveRankedEntries[q];
-            const t = (hasAnyResult && rankedEntry && !rankedEntry.pendingPlayoffTie && rankedEntry.isQualified !== false) ? rankedEntry.team : null;
-            if (t) {
-              qualifiers.push({
-                ...t,
-                sectionLetter,
-                seedRank: q + 1,
-                displayLabel: `${t.label} (Sec ${sectionLetter} #${q + 1})`
-              });
+            for (let q = 0; q < spotsInSec; q++) {
+              const rankedEntry = effectiveRankedEntries[q];
+              const t = (rankedEntry && !rankedEntry.pendingPlayoffTie && rankedEntry.isQualified !== false) ? rankedEntry.team : null;
+              if (t) {
+                qualifiers.push({
+                  ...t,
+                  sectionLetter,
+                  seedRank: q + 1,
+                  displayLabel: `${t.label} (Sec ${sectionLetter} #${q + 1})`
+                });
+              }
             }
           }
-        }
 
-        if (state.selectedSectionBracketTransition === 'seeded' && qualifiers.length > 1) {
-          qualifiers.sort((a, b) => {
-            if (a.seedRank !== b.seedRank) return a.seedRank - b.seedRank;
-            return a.sectionLetter.localeCompare(b.sectionLetter);
-          });
+          if (state.selectedSectionBracketTransition === 'seeded' && qualifiers.length > 1) {
+            qualifiers.sort((a, b) => {
+              if (a.seedRank !== b.seedRank) return a.seedRank - b.seedRank;
+              return a.sectionLetter.localeCompare(b.sectionLetter);
+            });
+          } else if (state.selectedSectionBracketTransition === 'random' && qualifiers.length > 1) {
+            // Deterministic seeded shuffle based on qualifiers and tournament name so random draw stays stable across re-renders
+            const seedSource = `${state.tournamentName || ''}|${qualifiers.map(q => q.label).sort().join(',')}`;
+            let seed = 2166136261;
+            for (let i = 0; i < seedSource.length; i++) {
+              seed ^= seedSource.charCodeAt(i);
+              seed = Math.imul(seed, 16777619);
+            }
+            const nextRand = () => {
+              seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+              return seed / 4294967296;
+            };
+            for (let i = qualifiers.length - 1; i > 0; i--) {
+              const j = Math.floor(nextRand() * (i + 1));
+              [qualifiers[i], qualifiers[j]] = [qualifiers[j], qualifiers[i]];
+            }
+          }
+
+          while (qualifiers.length < targetTotalSpots) {
+            qualifiers.push({
+              label: 'TBD',
+              displayLabel: 'TBD',
+              isTBD: true
+            });
+          }
         }
 
         teams = qualifiers;
@@ -5576,12 +5620,6 @@
         const distResult = calculateKnockoutTeamDistribution();
         teams = distResult.teams;
         ruleAppliedText = distResult.ruleUsed;
-      }
-
-      if (isPostSection && teams.length < 2) {
-        container.innerHTML = `<div class="p-6 text-center text-slate-400 italic">No teams have qualified into the Post Section Play Knockout Brackets yet. Enter section play results to determine rankings and qualifiers.</div>`;
-        updateBracketTopScrollbarWidth();
-        return;
       }
 
       if (teams.length < 2) {
@@ -5639,6 +5677,13 @@
       });
 
       function renderTeamSlotHTML(teamObj, isBye) {
+        if (teamObj && teamObj.isTBD) {
+          return `
+            <div class="px-2.5 py-1.5 bg-slate-50 text-slate-400 italic text-xs font-semibold flex items-center justify-between">
+              <span>TBD</span>
+            </div>
+          `;
+        }
         if (isBye) {
           return `
             <div class="px-2.5 py-1.5 bg-amber-50/80 text-amber-800 italic text-[11px] font-semibold flex items-center justify-between">
