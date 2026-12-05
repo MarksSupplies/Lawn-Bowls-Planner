@@ -65,10 +65,10 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v170
+              v172
             </span>
           </div>
-          <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
+          <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
         </div>
       </div>
       <div class="flex items-center space-x-2">
@@ -104,12 +104,12 @@
           <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <i class="ph-bold ph-flag-banner text-bowls-700 text-base"></i>
           </div>
-          <input 
-            type="text" 
-            id="tournamentNameInput" 
+          <input
+            type="text"
+            id="tournamentNameInput"
             maxlength="15"
             enterkeyhint="next"
-            oninput="updateTournamentName(this.value)" 
+            oninput="updateTournamentName(this.value)"
             onkeydown="handleTournamentNameKeyDown(event)"
             placeholder="Comp 09-11-2026"
             class="w-full pl-9 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-extrabold text-slate-900 focus:bg-white focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition placeholder:text-slate-400 placeholder:font-normal uppercase"
@@ -125,7 +125,7 @@
             <div class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Total Bowlers</div>
             <div class="flex items-center space-x-2">
               <div id="bowlersValue" class="text-xl font-black text-slate-900">23</div>
-              <button id="bowlersWarningIcon" type="button" onclick="showSkipsMismatchModal()" class="hidden w-6 h-6 rounded-full bg-orange-100 hover:bg-orange-200 border border-orange-300 text-orange-600 flex items-center justify-center transition shadow-2xs" title="Total Bowlers & Roster Skips mismatch detected. Click for details.">
+              <button id="bowlersWarningIcon" type="button" onclick="showSkipsMismatchModal()" class="hidden w-6 h-6 rounded-full bg-orange-100 hover:bg-orange-200 border border-orange-300 text-orange-600 flex items-center justify-center transition shadow-2xs" title="Total Bowlers &amp; Roster Skips mismatch detected. Click for details.">
                 <i class="ph-bold ph-warning text-sm"></i>
               </button>
             </div>
@@ -139,7 +139,6 @@
             </button>
           </div>
         </div>
-
       </div>
 
       <!-- Match Preferences Section -->
@@ -154,10 +153,10 @@
           <div class="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-2 hover:border-slate-300 transition">
             <div class="flex items-center space-x-2">
               <i class="ph-bold ph-users text-bowls-700 text-base"></i>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Match Format</label>
+              <label for="formatSelect" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Match Format</label>
             </div>
             <select id="formatSelect" onchange="onFormatChange()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition">
-              <option value="bestFit">✨ Best Fit (Auto-Calculate)</option>
+              <option value="bestFit">&#10024; Best Fit (Auto-Calculate)</option>
               <option value="singles">Singles (1v1)</option>
               <option value="twoBowlPairs">4 Bowl Pairs (2v2)</option>
               <option value="twoBowlTriples">2 Bowl Triples (3v3)</option>
@@ -190,7 +189,7 @@
           <div class="bg-slate-50/80 rounded-2xl p-3.5 border border-slate-200/80 space-y-2 hover:border-slate-300 transition">
             <div class="flex items-center space-x-2">
               <i class="ph-bold ph-hash text-bowls-700 text-base"></i>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Games / Rounds</label>
+              <label for="roundsSelect" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Games / Rounds</label>
             </div>
             <select id="roundsSelect" onchange="onRoundsChange()" class="w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition">
               <option value="1">1 Game</option>
@@ -295,7 +294,7 @@
               <i class="ph-bold ph-squares-four text-bowls-700 text-base"></i>
               <label for="sectionSizeSelect" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Section Size</label>
             </div>
-            <select id="sectionSizeSelect" onchange="onSectionSizeChange()" class="w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60">
+            <select id="sectionSizeSelect" onchange="onSectionSizeChange()" disabled class="w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60">
               <option value="bestMatch" selected>Best Match (creates a fairer number of qualifiers)</option>
               <option value="1">1</option>
               <option value="2">2</option>
@@ -316,7 +315,7 @@
               <i class="ph-bold ph-funnel text-bowls-700 text-base"></i>
               <label for="sectionQualifyingSelect" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Section Qualifiers</label>
             </div>
-            <select id="sectionQualifyingSelect" onchange="onSectionQualifyingChange()" class="w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60">
+            <select id="sectionQualifyingSelect" onchange="onSectionQualifyingChange()" disabled class="w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60">
               <option value="top1">Top 1</option>
               <option value="top2" selected>Top 2</option>
               <option value="top3">Top 3</option>
@@ -330,7 +329,7 @@
               <i class="ph-bold ph-arrows-merge text-bowls-700 text-base"></i>
               <label for="sectionBracketTransitionSelect" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Bracket Transition</label>
             </div>
-            <select id="sectionBracketTransitionSelect" onchange="onSectionBracketTransitionChange()" class="w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60">
+            <select id="sectionBracketTransitionSelect" onchange="onSectionBracketTransitionChange()" disabled class="w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60">
               <option value="random" selected>Random Draw (Default)</option>
               <option value="seeded">Seeded Draw</option>
             </select>
@@ -402,7 +401,7 @@
             </table>
           </div>
         </div>
-        
+
         <!-- Live Priority Output Visual Preview -->
         <div class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200/80 flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold text-emerald-900 flex items-center space-x-1">
@@ -414,7 +413,6 @@
           </div>
         </div>
       </div>
-
     </section>
 
     <!-- Balancing Mode Card -->
@@ -422,7 +420,7 @@
       <div class="flex items-center justify-between">
         <div class="flex items-center space-x-2">
           <i class="ph-bold ph-scales text-bowls-700 text-xl"></i>
-          <h2 class="text-lg font-bold text-slate-900">Team Balancing & Bye Mode</h2>
+          <h2 class="text-lg font-bold text-slate-900">Team Balancing &amp; Bye Mode</h2>
         </div>
         <span id="byesLockedChip" class="hidden text-xs font-bold px-3 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-300 items-center space-x-1">
           <i class="ph-bold ph-lock-key"></i>
@@ -723,7 +721,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 170 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 172 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -813,10 +811,8 @@
 
   <!-- Application Logic -->
   <script>
-    // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v170';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v172';
 
-    // Format Specifications Definition
     const FORMAT_SPECS = {
       singles: { name: 'Singles (1v1)', targetTeamSize: 1, bowlsPerPlayer: 4 },
       twoBowlPairs: { name: '4 Bowl Pairs (2v2)', targetTeamSize: 2, bowlsPerPlayer: 4 },
@@ -825,7 +821,6 @@
       fours: { name: '2 Bowl Fours (4v4)', targetTeamSize: 4, bowlsPerPlayer: 2 }
     };
 
-    // Default Application State
     const defaultState = {
       tournamentName: 'Comp 09-11-2026',
       totalBowlers: 23,
@@ -943,7 +938,7 @@
         summaryTextEl.innerText = `1. WINS, 2. ${secondLabel}...`;
         summaryTextEl.title = order
           .map((k, i) => `${i + 1}. ${(TIE_BREAK_ITEMS[k] && TIE_BREAK_ITEMS[k].label) || k}`)
-          .join(' → ');
+          .join(' \u2192 ');
       }
 
       if (!container) return;
@@ -988,36 +983,26 @@
       });
     }
 
-    // Active Application State
     let state = { ...defaultState };
 
-    // Priority Greens Array (First row defaults to Green ID 'A', others blank)
     let priorityGreens = [
       { name: 'A', startRink: 1, endRink: 8 },
       { name: '', startRink: 1, endRink: 8 },
       { name: '', startRink: 1, endRink: 8 }
     ];
 
-    // Master roster store: 160 teams x 4 bowler positions [Skip, Lead, Two, Three]
     let masterRoster = Array.from({ length: 160 }, () => ['', '', '', '']);
     const POSITIONS = ['Skip', 'Lead', 'Two', 'Three'];
 
-    // Track minimum visible rows
     let minVisibleRosterRows = 10;
-
-    // Store scorecard results
     let matchResultStore = {};
-    // Store knockout, double life, and section play scorecard entries
     let modeScorecardStore = {};
-    // Store 1-end tie break play-off results keyed by matchup key
     let tieBreakPlayoffStore = {};
 
-    // Track Tie Break End modal state
     let lastDismissedTieBreakSignature = '';
     let activeTieBreakSignature = '';
     let tieBreakCheckTimer = null;
 
-    // Track tournament format / rule resolution warning & unresolved draw state
     let activeRuleWarningText = '';
     let lastDismissedRuleWarningSignature = '';
     let currentDrawResolution = null;
@@ -1035,15 +1020,9 @@
       const tFormat = state.selectedTournamentFormat || 'roundRobin';
       const lifeSys = state.selectedLifeSystem || 'singleLife';
 
-      if (tFormat === 'roundRobin') {
-        return 2;
-      }
-      if (tFormat === 'knockout') {
-        return (lifeSys === 'singleLife') ? 2 : 4;
-      }
-      if (tFormat === 'sectionKnockout') {
-        return (lifeSys === 'singleLife') ? 4 : 6;
-      }
+      if (tFormat === 'roundRobin') return 2;
+      if (tFormat === 'knockout') return (lifeSys === 'singleLife') ? 2 : 4;
+      if (tFormat === 'sectionKnockout') return (lifeSys === 'singleLife') ? 4 : 6;
       return 2;
     }
 
@@ -1063,7 +1042,9 @@
       if (currentSig) {
         lastDismissedRuleWarningSignature = currentSig;
       }
-      renderUnresolvedDrawState();
+      if (isCurrentDrawUnresolved) {
+        renderUnresolvedDrawState();
+      }
     }
 
     function getCurrentRuleWarningSignature() {
@@ -1076,7 +1057,9 @@
         state.selectedLifeSystem,
         state.balancingMode,
         state.selectedSectionSize,
-        state.selectedSectionQualifying
+        state.selectedSectionQualifying,
+        state.selectedRounds,
+        JSON.stringify(priorityGreens)
       ].join('|');
     }
 
@@ -1112,18 +1095,12 @@
       ];
       containers.forEach((id) => {
         const el = document.getElementById(id);
-        if (el) {
-          el.innerHTML = '';
-        }
+        if (el) el.innerHTML = '';
       });
       const matrixBody = document.getElementById('matrixTableBody');
-      if (matrixBody) {
-        matrixBody.innerHTML = '';
-      }
+      if (matrixBody) matrixBody.innerHTML = '';
       const topBar = document.getElementById('bracketTopScrollbar');
-      if (topBar) {
-        topBar.classList.add('hidden');
-      }
+      if (topBar) topBar.classList.add('hidden');
     }
 
     function isTeamBowlAndBowlerValid(formatKey, playerCount) {
@@ -1131,10 +1108,16 @@
       if (!spec) return false;
       if (!Number.isInteger(playerCount) || playerCount < 1) return false;
 
-      if (playerCount > 5) return false;
+      const isBestFitRoundRobinOptimize = !!(
+        state.isBestFitActive &&
+        state.selectedTournamentFormat === 'roundRobin' &&
+        state.balancingMode === 'optimizeTeamNumbers'
+      );
+      const maxBowlersAllowed = isBestFitRoundRobinOptimize ? 4 : 5;
 
+      if (playerCount > maxBowlersAllowed) return false;
       if (formatKey === 'singles' && playerCount !== 1) return false;
-      if (formatKey === 'fours' && playerCount > 5) return false;
+      if (formatKey === 'fours' && playerCount > maxBowlersAllowed) return false;
 
       const totalTeamBowls = spec.targetTeamSize * spec.bowlsPerPlayer;
       const dist = calculateEqualTeamBowlDistribution(spec.targetTeamSize, spec.bowlsPerPlayer, playerCount);
@@ -1164,7 +1147,7 @@
 
       const candidates = [];
 
-      function evaluateCandidate(activeCounts, byeTeamsCount, strategyLabel, usesByes, changesCount, maxSingleTeamChange) {
+      function evaluateCandidate(activeCounts, byeTeamsCount, strategyLabel, usesByes, changesCount) {
         const activeCount = activeCounts.length;
         if (activeCount < minActiveTeams) return;
 
@@ -1177,7 +1160,6 @@
 
         const totalSlots = activeCount + byeTeamsCount;
         const evenTeamPenalty = (totalSlots % 2 === 0 ? 0 : 1);
-
         const maxDelta = activeCounts.reduce((mx, c) => Math.max(mx, Math.abs(c - targetSize)), 0);
         const totalDelta = activeCounts.reduce((sm, c) => sm + Math.abs(c - targetSize), 0);
         const teamsChangedCount = activeCounts.filter(c => c !== targetSize).length;
@@ -1228,13 +1210,6 @@
       const minQ = Math.max(minActiveTeams, minQByCap, minQByBowls, 2);
       const maxQ = Math.min(160, totalBowlers);
 
-      // Dedicated Round Robin + Optimize Team Numbers solver using the remainder of
-      // totalBowlers / targetSize to form an even total team count under the strict rules:
-      // 1) Each team's size is within [targetSize - 1, targetSize + 1] and passes bowl/bowler caps.
-      // 2) No more than 80% of all active teams are altered from targetSize.
-      // 3) Remainder and bowlers from other teams can adjust active team count (including
-      //    forming 1 or more extra teams or trimming teams) to create an even total team count
-      //    (or a Bye as penultimate option).
       if (isRoundRobin && effectiveMode === 'optimizeTeamNumbers' && targetSize >= 2 && targetSize <= 4) {
         const fullTeamsCount = Math.floor(totalBowlers / targetSize);
         const rem = totalBowlers % targetSize;
@@ -1247,7 +1222,6 @@
             if (Math.abs(c - targetSize) > 1 || !isTeamBowlAndBowlerValid(formatKey, c)) return;
           }
           const alteredTeamsCount = activeCounts.filter(c => c !== targetSize).length;
-          // No more than 80% of all active teams can be altered from targetSize
           if (alteredTeamsCount > Math.floor(activeCount * 0.8)) return;
           const totalTeamsCount = activeCount + byeCount;
           if (totalTeamsCount % 2 !== 0) return;
@@ -1257,8 +1231,7 @@
             byeCount,
             strategyLabel,
             byeCount > 0,
-            changesCount !== undefined ? changesCount : alteredTeamsCount + byeCount,
-            1
+            changesCount !== undefined ? changesCount : alteredTeamsCount + byeCount
           );
           if (candidates.length > 0) {
             candidates[candidates.length - 1].rrOptimizeTier = tier;
@@ -1271,9 +1244,8 @@
           const maxPossibleBowlers = targetActiveCount * Math.min(4, targetSize + 1);
           if (totalBowlers < minPossibleBowlers || totalBowlers > maxPossibleBowlers) return null;
 
-          // Start with `targetActiveCount` teams of size `targetSize` (or clamped to [minTeamSize, maxTeamSize])
           const minTeamSize = Math.max(1, targetSize - 1);
-          const maxTeamSize = Math.min(5, targetSize + 1);
+          const maxTeamSize = Math.min(4, targetSize + 1);
           const counts = Array.from({ length: targetActiveCount }, () =>
             Math.max(minTeamSize, Math.min(maxTeamSize, targetSize))
           );
@@ -1303,13 +1275,9 @@
           return counts;
         }
 
-        // Consider even active team counts near `fullTeamsCount` (and `fullTeamsCount + 1`)
-        // using remainder and bowlers from other teams to create an even total team count.
         const candidateEvenActiveCounts = [];
         for (let k = Math.max(minActiveTeams, fullTeamsCount - 2); k <= fullTeamsCount + 3; k++) {
-          if (k % 2 === 0) {
-            candidateEvenActiveCounts.push(k);
-          }
+          if (k % 2 === 0) candidateEvenActiveCounts.push(k);
         }
 
         candidateEvenActiveCounts.forEach((evenActiveCount) => {
@@ -1325,56 +1293,36 @@
           }
         });
 
-        if (rem === 0) {
-          if (fullTeamsCount >= minActiveTeams) {
-            if (fullTeamsCount % 2 === 0) {
-              recordRoundRobinOptimizeCandidate(
-                Array.from({ length: fullTeamsCount }, () => targetSize),
-                0,
-                1,
-                'Exact Even Teams (Round Robin)',
-                0
-              );
-            } else {
-              // Odd number of exact teams: penultimate option adds 1 Bye to reach an even total team count
-              recordRoundRobinOptimizeCandidate(
-                Array.from({ length: fullTeamsCount }, () => targetSize),
-                1,
-                2,
-                'Exact Teams + 1 Bye (Even Total)',
-                1
-              );
-            }
+        if (rem === 0 && fullTeamsCount >= minActiveTeams) {
+          if (fullTeamsCount % 2 === 0) {
+            recordRoundRobinOptimizeCandidate(
+              Array.from({ length: fullTeamsCount }, () => targetSize),
+              0,
+              1,
+              'Exact Even Teams (Round Robin)',
+              0
+            );
+          } else {
+            recordRoundRobinOptimizeCandidate(
+              Array.from({ length: fullTeamsCount }, () => targetSize),
+              1,
+              2,
+              'Exact Teams + 1 Bye (Even Total)',
+              1
+            );
           }
-        } else {
-          // Case A: Distribute remainder (+1 each) across `rem` existing teams
-          // (reduces active team count from fullTeamsCount + 1 to fullTeamsCount)
+        } else if (rem > 0) {
           if (fullTeamsCount >= minActiveTeams && rem <= Math.floor(fullTeamsCount * 0.8)) {
             const countsDist = Array.from({ length: fullTeamsCount }, (_, idx) =>
               idx < rem ? targetSize + 1 : targetSize
             );
             if (fullTeamsCount % 2 === 0) {
-              recordRoundRobinOptimizeCandidate(
-                countsDist,
-                0,
-                1,
-                'Remainder Distributed Across Teams (Even Total)',
-                rem
-              );
+              recordRoundRobinOptimizeCandidate(countsDist, 0, 1, 'Remainder Distributed Across Teams (Even Total)', rem);
             } else {
-              recordRoundRobinOptimizeCandidate(
-                countsDist,
-                1,
-                2,
-                'Remainder Distributed + 1 Bye (Even Total)',
-                rem + 1
-              );
+              recordRoundRobinOptimizeCandidate(countsDist, 1, 2, 'Remainder Distributed + 1 Bye (Even Total)', rem + 1);
             }
           }
 
-          // Case B: Remainder forms a team of size `rem`, and `needAdd` bowlers are taken
-          // from other teams (`targetSize - 1`) to bring that remainder team up to `targetSize`
-          // (total active teams = fullTeamsCount + 1)
           const rawActiveWithRemTeam = fullTeamsCount + 1;
           const needAdd = targetSize - rem;
           if (
@@ -1390,29 +1338,15 @@
               countsAddedToRem.push(i < needAdd ? targetSize - 1 : targetSize);
             }
             countsAddedToRem.push(targetSize);
-            const alteredCount = needAdd;
-            if (alteredCount <= Math.floor(rawActiveWithRemTeam * 0.8)) {
+            if (needAdd <= Math.floor(rawActiveWithRemTeam * 0.8)) {
               if (rawActiveWithRemTeam % 2 === 0) {
-                recordRoundRobinOptimizeCandidate(
-                  countsAddedToRem,
-                  0,
-                  1,
-                  'Bowlers Added to Remainder Team (Even Total)',
-                  alteredCount
-                );
+                recordRoundRobinOptimizeCandidate(countsAddedToRem, 0, 1, 'Bowlers Added to Remainder Team (Even Total)', needAdd);
               } else {
-                recordRoundRobinOptimizeCandidate(
-                  countsAddedToRem,
-                  1,
-                  2,
-                  'Bowlers Added to Remainder + 1 Bye (Even Total)',
-                  alteredCount + 1
-                );
+                recordRoundRobinOptimizeCandidate(countsAddedToRem, 1, 2, 'Bowlers Added to Remainder + 1 Bye (Even Total)', needAdd + 1);
               }
             }
           }
 
-          // Case C: Remainder stays as its own team of size `rem` (when `rem` is valid within ±1)
           if (
             rawActiveWithRemTeam >= minActiveTeams &&
             Math.abs(rem - targetSize) <= 1 &&
@@ -1421,29 +1355,15 @@
             const countsWithPartial = Array.from({ length: fullTeamsCount }, () => targetSize).concat([rem]);
             if (1 <= Math.floor(rawActiveWithRemTeam * 0.8)) {
               if (rawActiveWithRemTeam % 2 === 0) {
-                recordRoundRobinOptimizeCandidate(
-                  countsWithPartial,
-                  0,
-                  1,
-                  'Remainder Team Kept (Even Total)',
-                  1
-                );
+                recordRoundRobinOptimizeCandidate(countsWithPartial, 0, 1, 'Remainder Team Kept (Even Total)', 1);
               } else {
-                recordRoundRobinOptimizeCandidate(
-                  countsWithPartial,
-                  1,
-                  2,
-                  'Remainder Team + 1 Bye (Even Total)',
-                  2
-                );
+                recordRoundRobinOptimizeCandidate(countsWithPartial, 1, 2, 'Remainder Team + 1 Bye (Even Total)', 2);
               }
             }
           }
         }
 
-        if (candidates.length === 0) {
-          return null;
-        }
+        if (candidates.length === 0) return null;
 
         candidates.sort((a, b) => {
           if (a.rrOptimizeTier !== b.rrOptimizeTier) return a.rrOptimizeTier - b.rrOptimizeTier;
@@ -1474,36 +1394,34 @@
         if (validEven) {
           const evenChanges = evenCounts.filter(c => c !== targetSize).length;
           if (!isRoundRobin) {
-            evaluateCandidate(evenCounts, 0, 'Even Active Teams (No Bye)', false, evenChanges, 1);
+            evaluateCandidate(evenCounts, 0, 'Even Active Teams (No Bye)', false, evenChanges);
             if (evenCounts.length % 2 !== 0) {
-              evaluateCandidate(evenCounts, 1, 'Even Active Teams + 1 Bye', true, evenChanges + 1, 1);
+              evaluateCandidate(evenCounts, 1, 'Even Active Teams + 1 Bye', true, evenChanges + 1);
             }
+          } else if (evenCounts.length % 2 === 0) {
+            evaluateCandidate(evenCounts, 0, 'Even Team Count (Round Robin)', false, evenChanges);
           } else {
-            if (evenCounts.length % 2 === 0) {
-              evaluateCandidate(evenCounts, 0, 'Even Team Count (Round Robin)', false, evenChanges, 1);
-            } else {
-              evaluateCandidate(evenCounts, 1, 'Even Team Count via Bye (Round Robin)', true, evenChanges + 1, 1);
-            }
+            evaluateCandidate(evenCounts, 1, 'Even Team Count via Bye (Round Robin)', true, evenChanges + 1);
           }
         }
 
         if (rem > 0 && targetSize >= 2 && targetSize <= 4) {
           const fullTeamsCount = Math.floor(totalBowlers / targetSize);
           if (fullTeamsCount >= 1) {
-            if (rem >= 1 && Math.abs(rem - targetSize) <= 1 && isTeamBowlAndBowlerValid(formatKey, rem)) {
+            if (Math.abs(rem - targetSize) <= 1 && isTeamBowlAndBowlerValid(formatKey, rem)) {
               const countsWithPartial = Array.from({ length: fullTeamsCount }, () => targetSize).concat([rem]);
               if (countsWithPartial.length >= minActiveTeams) {
                 const byeNeeded = (!isRoundRobin && countsWithPartial.length % 2 !== 0) ? 1 : 0;
                 if (!isRoundRobin || countsWithPartial.length % 2 === 0 || byeNeeded === 1) {
-                  evaluateCandidate(countsWithPartial, byeNeeded, 'Exact Teams + Remainder Team', byeNeeded > 0, 1 + byeNeeded, 1);
+                  evaluateCandidate(countsWithPartial, byeNeeded, 'Exact Teams + Remainder Team', byeNeeded > 0, 1 + byeNeeded);
                 }
                 if (isRoundRobin && countsWithPartial.length % 2 !== 0) {
-                  evaluateCandidate(countsWithPartial, 1, 'Exact Teams + Remainder Team + Bye', true, 2, 1);
+                  evaluateCandidate(countsWithPartial, 1, 'Exact Teams + Remainder Team + Bye', true, 2);
                 }
               }
             }
 
-            if (fullTeamsCount >= rem && isTeamBowlAndBowlerValid(formatKey, targetSize - 1) && Math.abs((targetSize - 1) - targetSize) <= 1) {
+            if (fullTeamsCount >= rem && isTeamBowlAndBowlerValid(formatKey, targetSize - 1)) {
               const countsTrimmed = [];
               for (let i = 0; i < fullTeamsCount; i++) {
                 countsTrimmed.push(i < rem ? (targetSize - 1) : targetSize);
@@ -1511,10 +1429,10 @@
               if (countsTrimmed.length >= minActiveTeams) {
                 const byeNeeded = (!isRoundRobin && countsTrimmed.length % 2 !== 0) ? 1 : 0;
                 if (!isRoundRobin || countsTrimmed.length % 2 === 0 || byeNeeded === 1) {
-                  evaluateCandidate(countsTrimmed, byeNeeded, 'Trimmed Teams (-1 Bowler)', byeNeeded > 0, rem + byeNeeded, 1);
+                  evaluateCandidate(countsTrimmed, byeNeeded, 'Trimmed Teams (-1 Bowler)', byeNeeded > 0, rem + byeNeeded);
                 }
                 if (isRoundRobin && countsTrimmed.length % 2 !== 0) {
-                  evaluateCandidate(countsTrimmed, 1, 'Trimmed Teams (-1 Bowler) + Bye', true, rem + 1, 1);
+                  evaluateCandidate(countsTrimmed, 1, 'Trimmed Teams (-1 Bowler) + Bye', true, rem + 1);
                 }
               }
             }
@@ -1522,9 +1440,7 @@
         }
       }
 
-      if (candidates.length === 0) {
-        return null;
-      }
+      if (candidates.length === 0) return null;
 
       candidates.sort((a, b) => {
         if (effectiveMode === 'byes') {
@@ -1561,7 +1477,13 @@
     function canFormAnyValidTeamsForFormat(formatKey, totalBowlers) {
       const spec = FORMAT_SPECS[formatKey];
       if (!spec || !Number.isInteger(totalBowlers) || totalBowlers < 1) return false;
-      const minQ = Math.max(1, Math.ceil(totalBowlers / 5));
+      const isBestFitRoundRobinOptimize = !!(
+        state.isBestFitActive &&
+        state.selectedTournamentFormat === 'roundRobin' &&
+        state.balancingMode === 'optimizeTeamNumbers'
+      );
+      const maxBowlersAllowed = isBestFitRoundRobinOptimize ? 4 : 5;
+      const minQ = Math.max(1, Math.ceil(totalBowlers / maxBowlersAllowed));
       for (let q = minQ; q <= totalBowlers; q++) {
         const base = Math.floor(totalBowlers / q);
         const rem = totalBowlers % q;
@@ -1598,20 +1520,12 @@
         }
       }
 
-      if (validSolutions.length === 0) {
-        return null;
-      }
+      if (validSolutions.length === 0) return null;
 
       validSolutions.sort((a, b) => {
-        if (a.effectiveChangesScore !== b.effectiveChangesScore) {
-          return a.effectiveChangesScore - b.effectiveChangesScore;
-        }
-        if (a.solution.changesCount !== b.solution.changesCount) {
-          return a.solution.changesCount - b.solution.changesCount;
-        }
-        if (b.spec.targetTeamSize !== a.spec.targetTeamSize) {
-          return b.spec.targetTeamSize - a.spec.targetTeamSize;
-        }
+        if (a.effectiveChangesScore !== b.effectiveChangesScore) return a.effectiveChangesScore - b.effectiveChangesScore;
+        if (a.solution.changesCount !== b.solution.changesCount) return a.solution.changesCount - b.solution.changesCount;
+        if (b.spec.targetTeamSize !== a.spec.targetTeamSize) return b.spec.targetTeamSize - a.spec.targetTeamSize;
         return a.priorityRank - b.priorityRank;
       });
 
@@ -1688,7 +1602,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 170,
+          version: 172,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -1712,9 +1626,7 @@
         if (parsed && parsed.state && parsed.masterRoster) {
           state = { ...defaultState, ...parsed.state };
           state.tieBreakPriorityOrder = normalizeTieBreakPriorityOrder(state.tieBreakPriorityOrder);
-          if (!state.tournamentName) {
-            state.tournamentName = getDefaultTournamentName();
-          }
+          if (!state.tournamentName) state.tournamentName = getDefaultTournamentName();
           if (parsed.priorityGreens) priorityGreens = parsed.priorityGreens;
           masterRoster = parsed.masterRoster;
           minVisibleRosterRows = parsed.minVisibleRosterRows || 10;
@@ -1722,59 +1634,31 @@
           modeScorecardStore = parsed.modeScorecardStore || {};
           tieBreakPlayoffStore = parsed.tieBreakPlayoffStore || {};
           defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
-          
+
           const titleInput = document.getElementById('tournamentNameInput');
-          if (titleInput) {
-            titleInput.value = state.tournamentName;
-          }
+          if (titleInput) titleInput.value = state.tournamentName;
           const bowlersVal = document.getElementById('bowlersValue');
-          if (bowlersVal) {
-            bowlersVal.innerText = state.totalBowlers;
-          }
+          if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
           const selectEl = document.getElementById('formatSelect');
-          if (selectEl) {
-            selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
-          }
+          if (selectEl) selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
           const tFormatEl = document.getElementById('tournamentFormatSelect');
-          if (tFormatEl) {
-            tFormatEl.value = state.selectedTournamentFormat || 'roundRobin';
-          }
+          if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat || 'roundRobin';
           const sSizeEl = document.getElementById('sectionSizeSelect');
-          if (sSizeEl) {
-            sSizeEl.value = state.selectedSectionSize || 'bestMatch';
-          }
+          if (sSizeEl) sSizeEl.value = state.selectedSectionSize || 'bestMatch';
           const sQualEl = document.getElementById('sectionQualifyingSelect');
-          if (sQualEl) {
-            sQualEl.value = state.selectedSectionQualifying || 'top2';
-          }
+          if (sQualEl) sQualEl.value = state.selectedSectionQualifying || 'top2';
           const lifeSysEl = document.getElementById('lifeSystemSelect');
-          if (lifeSysEl) {
-            lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
-          }
-          const finalLivesEl = document.getElementById('bracketFinalLivesSelect');
-          if (finalLivesEl) {
-            finalLivesEl.value = state.selectedFinalLives || 'keepBothLives';
-          }
+          if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
           const transEl = document.getElementById('sectionBracketTransitionSelect');
-          if (transEl) {
-            transEl.value = state.selectedSectionBracketTransition || 'random';
-          }
+          if (transEl) transEl.value = state.selectedSectionBracketTransition || 'random';
           const matchPointsEl = document.getElementById('matchPointsSelect');
-          if (matchPointsEl) {
-            matchPointsEl.value = state.selectedMatchPoints || '3_1';
-          }
+          if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints || '3_1';
           const singlesRaceToEl = document.getElementById('singlesRaceToInput');
-          if (singlesRaceToEl) {
-            singlesRaceToEl.value = state.singlesRaceTo || 21;
-          }
+          if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo || 21;
           const roundsEl = document.getElementById('roundsSelect');
-          if (roundsEl) {
-            roundsEl.value = state.selectedRounds;
-          }
+          if (roundsEl) roundsEl.value = state.selectedRounds;
           const endsEl = document.getElementById('endsSelect');
-          if (endsEl) {
-            endsEl.value = state.selectedEnds || 8;
-          }
+          if (endsEl) endsEl.value = state.selectedEnds || 8;
           return true;
         }
       } catch (err) {
@@ -1799,9 +1683,7 @@
         e.preventDefault();
         e.stopPropagation();
         const nextTarget = document.getElementById('btnBowlersDec');
-        if (nextTarget) {
-          nextTarget.focus();
-        }
+        if (nextTarget) nextTarget.focus();
       }
     }
 
@@ -1816,14 +1698,14 @@
         tr.className = 'hover:bg-slate-50 transition-colors';
 
         const isRowDisabled = !item.name || item.name.trim() === '';
-        const disabledInputStyle = isRowDisabled 
-          ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-60 border-slate-300' 
+        const disabledInputStyle = isRowDisabled
+          ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-60 border-slate-300'
           : 'bg-slate-50 border-slate-200 text-slate-800 focus:bg-white focus:border-bowls-700';
 
         tr.innerHTML = `
           <td class="p-2 text-center font-bold text-slate-600 bg-slate-50 border-r border-slate-200">#${index + 1}</td>
           <td class="p-2 border-r border-slate-200">
-            <input type="text" maxlength="5" value="${item.name || ''}" 
+            <input type="text" maxlength="5" value="${item.name || ''}"
               id="priority_input_${index}_0"
               data-row="${index}" data-col="0"
               placeholder="N/A"
@@ -1832,7 +1714,7 @@
               class="priority-nav-input w-full bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded px-2 py-1 font-bold text-slate-800 text-xs outline-none transition uppercase placeholder:normal-case placeholder:font-normal placeholder:text-slate-400" />
           </td>
           <td class="p-2 border-r border-slate-200">
-            <input type="number" min="1" max="50" value="${item.startRink}" 
+            <input type="number" min="1" max="50" value="${item.startRink}"
               id="priority_input_${index}_1"
               data-row="${index}" data-col="1"
               enterkeyhint="next"
@@ -1841,7 +1723,7 @@
               class="priority-nav-input w-full ${disabledInputStyle} rounded px-2 py-1 font-bold text-xs outline-none transition" />
           </td>
           <td class="p-2">
-            <input type="number" min="1" max="12" value="${item.endRink}" 
+            <input type="number" min="1" max="12" value="${item.endRink}"
               id="priority_input_${index}_2"
               data-row="${index}" data-col="2"
               enterkeyhint="${index === priorityGreens.length - 1 ? 'done' : 'next'}"
@@ -1865,7 +1747,7 @@
         const targetInput = document.getElementById(`priority_input_${row}_${col}`);
         if (targetInput && !targetInput.disabled) {
           targetInput.focus();
-          try { targetInput.select(); } catch(e) {}
+          try { targetInput.select(); } catch (e) {}
         }
       }
     }
@@ -1879,7 +1761,7 @@
         const isRowDisabled = !item.name || item.name.trim() === '';
         const rawNameUpper = item.name ? item.name.toUpperCase() : '';
         const greenLabel = !isRowDisabled ? rawNameUpper : `(GREEN ${index + 1})`;
-        const summaryText = !isRowDisabled 
+        const summaryText = !isRowDisabled
           ? `${greenLabel} Rink ${item.startRink || 1}-${item.endRink || 8}`
           : 'Disabled (No Green ID)';
 
@@ -1907,20 +1789,9 @@
       }
     }
 
-    function removePriorityGreenRow(index) {
-      priorityGreens.splice(index, 1);
-
-      while (priorityGreens.length < 3) {
-        priorityGreens.push({ name: '', startRink: 1, endRink: 8 });
-      }
-
-      saveAppStateToLocalStorage();
-      renderPriorityGreensTable();
-    }
-
-    function handlePriorityInput(index, field, val, colIdx) {
+    function handlePriorityInput(index, field, val) {
       if (!priorityGreens[index]) return;
-      
+
       const prevName = priorityGreens[index].name;
 
       if (field === 'name') {
@@ -1937,7 +1808,7 @@
 
       const wasBlank = !prevName || prevName.trim() === '';
       const isBlank = !val || val.trim() === '';
-      
+
       if (field === 'name' && (wasBlank !== isBlank)) {
         if (isBlank && index === priorityGreens.length - 2 && priorityGreens.length > 3) {
           while (priorityGreens.length > 3 && priorityGreens[priorityGreens.length - 1].name.trim() === '') {
@@ -1995,14 +1866,12 @@
           if (isEnter || isArrowRight) {
             if (col < 2) {
               targetCol = col + 1;
+            } else if (isLastRow) {
+              addPriorityGreenRow(0);
+              return;
             } else {
-              if (isLastRow) {
-                addPriorityGreenRow(0);
-                return;
-              } else {
-                targetRow = row + 1;
-                targetCol = 0;
-              }
+              targetRow = row + 1;
+              targetCol = 0;
             }
           } else if (isArrowLeft) {
             if (col > 0) {
@@ -2012,13 +1881,9 @@
               targetCol = 2;
             }
           } else if (isArrowUp) {
-            if (row > 0) {
-              targetRow = row - 1;
-            }
+            if (row > 0) targetRow = row - 1;
           } else if (isArrowDown) {
-            if (row < totalRows - 1) {
-              targetRow = row + 1;
-            }
+            if (row < totalRows - 1) targetRow = row + 1;
           }
 
           const nextInput = document.getElementById(`priority_input_${targetRow}_${targetCol}`);
@@ -2035,81 +1900,9 @@
     }
 
     function setScheduleView(mode) {
-      if (mode === 'tabs' && state.selectedTournamentFormat !== 'roundRobin') {
-        return;
-      }
+      if (mode === 'tabs' && state.selectedTournamentFormat !== 'roundRobin') return;
       state.viewMode = mode;
-      const matrix = document.getElementById('fullScheduleMatrix');
-      const cards = document.getElementById('matchCardsContainer');
-      const sectionPlayCards = document.getElementById('sectionPlayScorecardsContainer');
-      const bracket = document.getElementById('knockoutBracketContainer');
-      const sectionPlay = document.getElementById('sectionPlayContainer');
-      const modeScorecards = document.getElementById('modeScorecardsContainer');
-      
-      const btnTabs = document.getElementById('viewTabsBtn');
-      const btnMatrix = document.getElementById('viewMatrixBtn');
-      const btnBracket = document.getElementById('viewBracketBtn');
-      const btnBracketScorecard = document.getElementById('viewBracketScorecardBtn');
-      const btnDoubleLifeBracket = document.getElementById('viewDoubleLifeBracketBtn');
-      const btnDoubleLifeWinningLoser = document.getElementById('viewDoubleLifeWinningLoserBtn');
-      const btnDoubleLifeScorecard = document.getElementById('viewDoubleLifeScorecardBtn');
-      const btnSectionPlay = document.getElementById('viewSectionPlayBtn');
-      const btnSectionPlayScorecard = document.getElementById('viewSectionPlayScorecardBtn');
-      const btnPostSectionBracket = document.getElementById('viewPostSectionBracketBtn');
-      const btnTieBreakResults = document.getElementById('viewTieBreakResultsBtn');
-      const tieBreakResultsContainer = document.getElementById('tieBreakResultsContainer');
-
-      const isRoundRobin = (state.selectedTournamentFormat === 'roundRobin');
-      const inactiveBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
-      const activeBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
-      const lockedBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-400 opacity-50 cursor-not-allowed';
-      const tieBreakBtnInactiveClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
-      const tieBreakBtnActiveClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-200 text-orange-950 border border-orange-400 shadow-xs';
-
-      if (btnTabs) {
-        btnTabs.disabled = !isRoundRobin;
-        btnTabs.className = !isRoundRobin ? lockedBtnClass : ((mode === 'tabs') ? activeBtnClass : inactiveBtnClass);
-      }
-      if (btnMatrix) btnMatrix.className = (mode === 'matrix') ? activeBtnClass : inactiveBtnClass;
-      if (btnBracket) btnBracket.className = (mode === 'bracket') ? activeBtnClass : inactiveBtnClass;
-      if (btnBracketScorecard) btnBracketScorecard.className = (mode === 'bracketScorecard') ? activeBtnClass : inactiveBtnClass;
-      if (btnDoubleLifeBracket) btnDoubleLifeBracket.className = (mode === 'doubleLifeBracket') ? activeBtnClass : inactiveBtnClass;
-      if (btnDoubleLifeWinningLoser) btnDoubleLifeWinningLoser.className = (mode === 'doubleLifeWinningLoser') ? activeBtnClass : inactiveBtnClass;
-      if (btnDoubleLifeScorecard) btnDoubleLifeScorecard.className = (mode === 'doubleLifeScorecard') ? activeBtnClass : inactiveBtnClass;
-      if (btnSectionPlay) btnSectionPlay.className = (mode === 'sectionPlay') ? activeBtnClass : inactiveBtnClass;
-      if (btnSectionPlayScorecard) btnSectionPlayScorecard.className = (mode === 'sectionPlayScorecard') ? activeBtnClass : inactiveBtnClass;
-      if (btnPostSectionBracket) btnPostSectionBracket.className = (mode === 'postSectionBracket') ? activeBtnClass : inactiveBtnClass;
-      if (btnTieBreakResults) btnTieBreakResults.className = (mode === 'tieBreakResults') ? tieBreakBtnActiveClass : tieBreakBtnInactiveClass;
-
-      if (matrix) matrix.classList.add('hidden');
-      if (cards) cards.classList.add('hidden');
-      if (sectionPlayCards) sectionPlayCards.classList.add('hidden');
-      if (bracket) bracket.classList.add('hidden');
-      if (sectionPlay) sectionPlay.classList.add('hidden');
-      if (modeScorecards) modeScorecards.classList.add('hidden');
-      if (tieBreakResultsContainer) tieBreakResultsContainer.classList.add('hidden');
-
-      if (mode === 'matrix') {
-        renderScheduleMatrix();
-        if (matrix) matrix.classList.remove('hidden');
-      } else if (mode === 'bracket' || mode === 'doubleLifeBracket' || mode === 'doubleLifeWinningLoser' || mode === 'postSectionBracket') {
-        renderKnockoutBracketView(mode);
-        if (bracket) bracket.classList.remove('hidden');
-      } else if (mode === 'sectionPlayScorecard') {
-        renderSectionPlayScorecards();
-        if (sectionPlayCards) sectionPlayCards.classList.remove('hidden');
-      } else if (mode === 'bracketScorecard' || mode === 'doubleLifeScorecard') {
-        renderModeScorecardsView(mode);
-        if (modeScorecards) modeScorecards.classList.remove('hidden');
-      } else if (mode === 'sectionPlay') {
-        renderSectionPlayView();
-        if (sectionPlay) sectionPlay.classList.remove('hidden');
-      } else if (mode === 'tieBreakResults') {
-        if (tieBreakResultsContainer) tieBreakResultsContainer.classList.remove('hidden');
-      } else {
-        if (cards) cards.classList.remove('hidden');
-      }
-      updateUI();
+      syncTournamentFormatViewVisibility();
       saveAppStateToLocalStorage();
     }
 
@@ -2129,36 +1922,7 @@
         return;
       }
       state.balancingMode = mode;
-      
-      const optRadio = document.getElementById('radioOptimize');
-      const byesRadio = document.getElementById('radioByes');
-      const labelOpt = document.getElementById('labelOptimize');
-      const labelByes = document.getElementById('labelByes');
-      const activeBadge = document.getElementById('activeModeBadge');
-
-      if (optRadio) optRadio.checked = (mode === 'optimizeTeamNumbers');
-      if (byesRadio) byesRadio.checked = (mode === 'byes');
-
-      if (labelOpt && labelByes) {
-        if (mode === 'optimizeTeamNumbers') {
-          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-blue-50/60 border-blue-500 shadow-sm';
-          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
-        } else {
-          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
-          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/60 border-amber-500 shadow-sm';
-        }
-      }
-
-      if (activeBadge) {
-        if (mode === 'optimizeTeamNumbers') {
-          activeBadge.innerText = 'Optimize Teams Active';
-          activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-200';
-        } else {
-          activeBadge.innerText = 'Standard Byes Active';
-          activeBadge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
-        }
-      }
-
+      syncBalancingModeUI();
       updateUI();
       saveAppStateToLocalStorage();
     }
@@ -2212,15 +1976,6 @@
       const lifeSysEl = document.getElementById('lifeSystemSelect');
       if (lifeSysEl) {
         state.selectedLifeSystem = lifeSysEl.value;
-        saveAppStateToLocalStorage();
-        updateUI();
-      }
-    }
-
-    function onBracketFinalLivesChange() {
-      const finalLivesEl = document.getElementById('bracketFinalLivesSelect');
-      if (finalLivesEl) {
-        state.selectedFinalLives = finalLivesEl.value;
         saveAppStateToLocalStorage();
         updateUI();
       }
@@ -2304,7 +2059,7 @@
       tieBreakPlayoffStore = {};
       lastDismissedTieBreakSignature = '';
       activeTieBreakSignature = '';
-      
+
       const titleInput = document.getElementById('tournamentNameInput');
       if (titleInput) titleInput.value = state.tournamentName;
       const bowlersVal = document.getElementById('bowlersValue');
@@ -2323,8 +2078,6 @@
       if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo;
       const lifeSysEl = document.getElementById('lifeSystemSelect');
       if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem;
-      const finalLivesEl = document.getElementById('bracketFinalLivesSelect');
-      if (finalLivesEl) finalLivesEl.value = state.selectedFinalLives;
 
       renderPriorityGreensTable();
       renderTieBreakPriorityMenu();
@@ -2354,7 +2107,7 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 170,
+        version: 172,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
@@ -2367,7 +2120,6 @@
 
       const jsonStr = JSON.stringify(payload, null, 2);
       const encodedUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(jsonStr);
-      
       const safeName = (state.tournamentName || getDefaultTournamentName())
         .replace(/[^a-zA-Z0-9_-]/g, '_')
         .slice(0, 15);
@@ -2376,7 +2128,6 @@
       downloadAnchor.setAttribute('href', encodedUri);
       downloadAnchor.setAttribute('download', `${safeName}.json`);
       downloadAnchor.style.display = 'none';
-      
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
 
@@ -2430,8 +2181,6 @@
             if (sQualEl) sQualEl.value = state.selectedSectionQualifying || 'top2';
             const lifeSysEl = document.getElementById('lifeSystemSelect');
             if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
-            const finalLivesEl = document.getElementById('bracketFinalLivesSelect');
-            if (finalLivesEl) finalLivesEl.value = state.selectedFinalLives || 'keepBothLives';
             const transEl = document.getElementById('sectionBracketTransitionSelect');
             if (transEl) transEl.value = state.selectedSectionBracketTransition || 'random';
             const matchPointsEl = document.getElementById('matchPointsSelect');
@@ -2486,8 +2235,8 @@
         if (val) nonBlankNames.push(val);
       }
 
-      for (let i = 0; i < nonBlankNames.length - 1; i++) {
-        const j = i + Math.floor(Math.random() * (nonBlankNames.length - i));
+      for (let i = nonBlankNames.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
         [nonBlankNames[i], nonBlankNames[j]] = [nonBlankNames[j], nonBlankNames[i]];
       }
 
@@ -2503,13 +2252,9 @@
       const hours = Math.floor(totalMinutes / 60);
       const mins = totalMinutes % 60;
 
-      if (hours > 0 && mins > 0) {
-        return `${hours} hr${hours > 1 ? 's' : ''} ${mins} mins`;
-      } else if (hours > 0) {
-        return `${hours} hr${hours > 1 ? 's' : ''}`;
-      } else {
-        return `${mins} mins`;
-      }
+      if (hours > 0 && mins > 0) return `${hours} hr${hours > 1 ? 's' : ''} ${mins} mins`;
+      if (hours > 0) return `${hours} hr${hours > 1 ? 's' : ''}`;
+      return `${mins} mins`;
     }
 
     function getTeamFormatMinutesPerEnd(formatKey) {
@@ -2565,9 +2310,7 @@
         const distResult = calculateKnockoutTeamDistribution();
         const totalTeams = Math.max(2, distResult.teams.length);
         let bracketSize = 2;
-        while (bracketSize < totalTeams) {
-          bracketSize *= 2;
-        }
+        while (bracketSize < totalTeams) bracketSize *= 2;
         const baseBracketRounds = Math.ceil(Math.log2(bracketSize));
         const isWinningLoserFinalActive = (state.selectedLifeSystem === 'doubleLife');
         const bracketRounds = baseBracketRounds + (isWinningLoserFinalActive ? 1 : 0);
@@ -2586,12 +2329,7 @@
           if (gameDisplayEl) gameDisplayEl.innerText = formatDurationString(gameMinutes);
           if (sectionPlayDisplayEl) sectionPlayDisplayEl.innerText = '--';
           if (knockoutDisplayEl) knockoutDisplayEl.innerText = formatDurationString(totalMatchMinutes);
-        } else if (
-          state.selectedFormat === 'twoBowlPairs' ||
-          state.selectedFormat === 'twoBowlTriples' ||
-          state.selectedFormat === 'threeBowlTriples' ||
-          state.selectedFormat === 'fours'
-        ) {
+        } else {
           if (singlesNote) singlesNote.classList.add('hidden');
           const minutesPerEnd = getTeamFormatMinutesPerEnd(state.selectedFormat);
           const gameMinutes = minutesPerEnd * ends;
@@ -2601,12 +2339,6 @@
           if (gameDisplayEl) gameDisplayEl.innerText = formatDurationString(gameMinutes);
           if (sectionPlayDisplayEl) sectionPlayDisplayEl.innerText = '--';
           if (knockoutDisplayEl) knockoutDisplayEl.innerText = formatDurationString(totalMatchMinutes);
-        } else {
-          if (singlesNote) singlesNote.classList.add('hidden');
-          if (matchDisplayEl) matchDisplayEl.innerText = '--';
-          if (gameDisplayEl) gameDisplayEl.innerText = '--';
-          if (sectionPlayDisplayEl) sectionPlayDisplayEl.innerText = '--';
-          if (knockoutDisplayEl) knockoutDisplayEl.innerText = '--';
         }
         return;
       }
@@ -2621,9 +2353,7 @@
         const { targetTotalSpots } = calculateAdjustedSectionQualifyingSpots(allTeamsCount, numSections, qualCount);
 
         let postSectionBracketSize = 2;
-        while (postSectionBracketSize < Math.max(2, targetTotalSpots)) {
-          postSectionBracketSize *= 2;
-        }
+        while (postSectionBracketSize < Math.max(2, targetTotalSpots)) postSectionBracketSize *= 2;
         const basePostSectionRounds = Math.ceil(Math.log2(postSectionBracketSize));
         const isWinningLoserFinalActive = (state.selectedLifeSystem === 'doubleLife');
         const postSectionBracketRounds = basePostSectionRounds + (isWinningLoserFinalActive ? 1 : 0);
@@ -2649,29 +2379,17 @@
           if (gameDisplayEl) gameDisplayEl.innerText = formatDurationString(gameMinutes);
           if (sectionPlayDisplayEl) sectionPlayDisplayEl.innerText = formatDurationString(sectionPlayMinutes);
           if (knockoutDisplayEl) knockoutDisplayEl.innerText = formatDurationString(knockoutBracketMinutes);
-        } else if (
-          state.selectedFormat === 'twoBowlPairs' ||
-          state.selectedFormat === 'twoBowlTriples' ||
-          state.selectedFormat === 'threeBowlTriples' ||
-          state.selectedFormat === 'fours'
-        ) {
+        } else {
           if (singlesNote) singlesNote.classList.add('hidden');
           const minutesPerEnd = getTeamFormatMinutesPerEnd(state.selectedFormat);
           const gameMinutes = minutesPerEnd * ends;
           const sectionPlayMinutes = minutesPerEnd * ends * sectionGamesMultiplier;
           const knockoutBracketMinutes = gameMinutes * postSectionBracketRounds;
-          const totalMatchMinutes = knockoutBracketMinutes;
 
-          if (matchDisplayEl) matchDisplayEl.innerText = formatDurationString(totalMatchMinutes);
+          if (matchDisplayEl) matchDisplayEl.innerText = formatDurationString(knockoutBracketMinutes);
           if (gameDisplayEl) gameDisplayEl.innerText = formatDurationString(gameMinutes);
           if (sectionPlayDisplayEl) sectionPlayDisplayEl.innerText = formatDurationString(sectionPlayMinutes);
           if (knockoutDisplayEl) knockoutDisplayEl.innerText = formatDurationString(knockoutBracketMinutes);
-        } else {
-          if (singlesNote) singlesNote.classList.add('hidden');
-          if (matchDisplayEl) matchDisplayEl.innerText = '--';
-          if (gameDisplayEl) gameDisplayEl.innerText = '--';
-          if (sectionPlayDisplayEl) sectionPlayDisplayEl.innerText = '--';
-          if (knockoutDisplayEl) knockoutDisplayEl.innerText = '--';
         }
         return;
       }
@@ -2685,7 +2403,7 @@
 
     function updateRosterCell(teamIdx, posIdx, val) {
       masterRoster[teamIdx][posIdx] = val;
-      
+
       let lastFilledRow = -1;
       for (let r = 0; r < 160; r++) {
         if (masterRoster[r].some(name => name && name.trim() !== '')) {
@@ -2694,7 +2412,6 @@
       }
 
       const newRequiredVisible = Math.max(10, Math.min(160, lastFilledRow + 3));
-      
       if (newRequiredVisible > minVisibleRosterRows) {
         minVisibleRosterRows = newRequiredVisible;
         renderMasterRosterTable();
@@ -2713,7 +2430,7 @@
       for (let colIdx = 0; colIdx < 4; colIdx++) {
         const th = document.getElementById(`th_col_${colIdx}`);
         const badge = document.getElementById(`badge_col_${colIdx}`);
-        
+
         if (th) {
           if (colIdx < requiredCols) {
             th.className = 'p-1.5 sm:p-3 border-r border-slate-800 transition-all duration-200 bg-slate-900 opacity-100 text-white font-extrabold';
@@ -2754,7 +2471,6 @@
       }
 
       const displayRowCount = Math.max(minVisibleRosterRows, Math.min(160, lastFilledRow + 3));
-
       tbody.innerHTML = '';
 
       for (let i = 0; i < displayRowCount; i++) {
@@ -2767,9 +2483,8 @@
         for (let posIdx = 0; posIdx < 4; posIdx++) {
           const val = masterRoster[i][posIdx] || '';
           const isNeeded = posIdx < requiredCols;
-          
-          const cellBgStyle = isNeeded 
-            ? 'bg-slate-50 border-slate-300 text-slate-950 font-bold shadow-2xs focus:border-bowls-700 focus:bg-white placeholder:text-slate-400' 
+          const cellBgStyle = isNeeded
+            ? 'bg-slate-50 border-slate-300 text-slate-950 font-bold shadow-2xs focus:border-bowls-700 focus:bg-white placeholder:text-slate-400'
             : 'bg-slate-100/60 border-slate-200/80 text-slate-400 font-medium opacity-65 focus:opacity-100 focus:bg-white focus:text-slate-950 focus:border-bowls-700 placeholder:text-slate-300';
 
           rowHTML += `
@@ -2846,19 +2561,10 @@
             }
 
             const nextInput = document.getElementById(`roster_input_${targetRow}_${targetCol}`);
-            if (nextInput) {
-              nextInput.focus();
-            }
+            if (nextInput) nextInput.focus();
           }
         });
       });
-    }
-
-    function isPlayerCountValidForCap(targetTeamSize, bowlsPerPlayer, playerCount) {
-      if (playerCount <= 0) return true;
-      const totalBowls = targetTeamSize * bowlsPerPlayer;
-      const maxBowlsPerPlayerInTeam = Math.ceil(totalBowls / playerCount);
-      return maxBowlsPerPlayerInTeam <= 4;
     }
 
     function calculateEqualTeamBowlDistribution(targetTeamSize, bowlsPerPlayer, playerCount) {
@@ -2873,41 +2579,40 @@
       return { totalTeamBowls, perPlayerBowls };
     }
 
-    function getNearestEvenTeamCount(totalBowlers, targetTeamSize) {
-      let rawCount = Math.round(totalBowlers / targetTeamSize);
-      if (rawCount < 2) rawCount = 2;
-      if (rawCount % 2 !== 0) {
-        rawCount = (totalBowlers >= rawCount * targetTeamSize) ? rawCount + 1 : rawCount - 1;
-      }
-      return Math.max(2, rawCount);
-    }
+    let roundRobinRinkOverflowWarningActive = false;
 
     function generateSchedule() {
+      roundRobinRinkOverflowWarningActive = false;
+
       if (isCurrentDrawUnresolved || !currentDrawResolution || !currentDrawResolution.solution) {
         return [];
       }
 
       const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
       const targetSize = format.targetTeamSize;
-      const totalRounds = state.selectedRounds;
+      const totalRounds = Math.max(1, parseInt(state.selectedRounds, 10) || 3);
+      const isRoundRobin = (state.selectedTournamentFormat === 'roundRobin');
       const resolvedTeams = currentDrawResolution.solution.teams;
 
       const activeTeams = resolvedTeams.filter(t => !t.isBye);
       const hasByeTeam = resolvedTeams.some(t => t.isBye);
       const teamsList = [...activeTeams];
       if (hasByeTeam) {
-        teamsList.push({ label: 'BYE_DUMMY', playerCount: 0, deltaTag: '' });
+        teamsList.push({ label: 'BYE_DUMMY', playerCount: 0, deltaTag: '', isBye: true });
       }
       const effectiveTeams = teamsList.length;
 
       const teamRinkUsageHistory = {};
+      const teamGreenUsageHistory = {};
       const teamOpponentHistory = {};
       teamsList.forEach(t => {
         teamRinkUsageHistory[t.label] = {};
+        teamGreenUsageHistory[t.label] = {};
         teamOpponentHistory[t.label] = new Set();
       });
 
       const availableRinkSlots = [];
+      const distinctGreens = new Set();
       priorityGreens.forEach((pGreen) => {
         const rawName = pGreen.name ? pGreen.name.trim().toUpperCase() : '';
         if (rawName !== '') {
@@ -2915,6 +2620,7 @@
           const endR = Math.max(pGreen.startRink || 1, pGreen.endRink || 8);
           for (let r = startR; r <= endR; r++) {
             availableRinkSlots.push({ green: rawName, rink: r });
+            distinctGreens.add(rawName);
           }
         }
       });
@@ -2922,132 +2628,339 @@
       if (availableRinkSlots.length === 0) {
         for (let g = 1; g <= (state.greensAvailable || 1); g++) {
           const greenLabel = String.fromCharCode(64 + g);
+          distinctGreens.add(greenLabel);
           for (let r = 1; r <= (state.rinksPerGreen || 8); r++) {
             availableRinkSlots.push({ green: greenLabel, rink: r });
           }
         }
       }
 
+      const hasMultipleGreens = distinctGreens.size > 1;
+      const totalAvailableRinks = Math.max(1, availableRinkSlots.length);
       const fullSchedule = [];
 
-      for (let round = 1; round <= totalRounds; round++) {
-        const rawPairs = [];
-        let byeFixture = null;
+      if (!isRoundRobin) {
+        for (let round = 1; round <= totalRounds; round++) {
+          const rawPairs = [];
+          let byeFixture = null;
 
-        const indices = Array.from({ length: effectiveTeams }, (_, i) => i);
-        const shift = (round - 1) % (effectiveTeams - 1 === 0 ? 1 : effectiveTeams - 1);
+          const indices = Array.from({ length: effectiveTeams }, (_, i) => i);
+          const shift = (round - 1) % (effectiveTeams - 1 === 0 ? 1 : effectiveTeams - 1);
 
-        const rotated = [indices[0]];
-        const rest = indices.slice(1);
-        for (let i = 0; i < rest.length; i++) {
-          rotated.push(rest[(i + shift) % rest.length]);
+          const rotated = [indices[0]];
+          const rest = indices.slice(1);
+          for (let i = 0; i < rest.length; i++) {
+            rotated.push(rest[(i + shift) % rest.length]);
+          }
+
+          const matchedThisRound = new Set();
+
+          for (let i = 0; i < effectiveTeams; i++) {
+            const idxA = rotated[i];
+            const teamA = teamsList[idxA];
+            if (matchedThisRound.has(teamA.label)) continue;
+
+            for (let j = i + 1; j < effectiveTeams; j++) {
+              const idxB = rotated[j];
+              const teamB = teamsList[idxB];
+              if (matchedThisRound.has(teamB.label)) continue;
+
+              const hasPlayedBefore = teamOpponentHistory[teamA.label].has(teamB.label);
+
+              if (!hasPlayedBefore || round > (effectiveTeams - 1)) {
+                matchedThisRound.add(teamA.label);
+                matchedThisRound.add(teamB.label);
+
+                teamOpponentHistory[teamA.label].add(teamB.label);
+                teamOpponentHistory[teamB.label].add(teamA.label);
+
+                if (teamA.label === 'BYE_DUMMY' || teamB.label === 'BYE_DUMMY') {
+                  const activeTeam = teamA.label === 'BYE_DUMMY' ? teamB : teamA;
+                  byeFixture = {
+                    round,
+                    greenNumber: 0,
+                    rinkNumber: 0,
+                    teamA: activeTeam,
+                    teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '' },
+                    isBye: true,
+                    note: `${activeTeam.label} (${activeTeam.playerCount} Bowlers) has a scheduled sit-out bye in Game ${round}.`
+                  };
+                } else {
+                  rawPairs.push({ teamA, teamB });
+                }
+                break;
+              }
+            }
+          }
+
+          const assignedRinkIndices = new Set();
+          const roundFixtures = [];
+
+          for (const pair of rawPairs) {
+            const { teamA, teamB } = pair;
+            let bestSlotIndex = -1;
+            let minPenalty = 999999;
+
+            for (let slotIdx = 0; slotIdx < availableRinkSlots.length; slotIdx++) {
+              if (assignedRinkIndices.has(slotIdx)) continue;
+
+              const slot = availableRinkSlots[slotIdx];
+              const rinkKey = `G${slot.green}-R${slot.rink}`;
+              const visitsA = teamRinkUsageHistory[teamA.label][rinkKey] || 0;
+              const visitsB = teamRinkUsageHistory[teamB.label][rinkKey] || 0;
+              const penalty = (visitsA * 10) + (visitsB * 10);
+
+              if (penalty < minPenalty) {
+                minPenalty = penalty;
+                bestSlotIndex = slotIdx;
+              }
+            }
+
+            if (bestSlotIndex === -1) {
+              bestSlotIndex = roundFixtures.length % (availableRinkSlots.length || 1);
+            }
+            const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 'A', rink: 1 };
+            assignedRinkIndices.add(bestSlotIndex);
+
+            const rinkKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
+            teamRinkUsageHistory[teamA.label][rinkKey] = (teamRinkUsageHistory[teamA.label][rinkKey] || 0) + 1;
+            teamRinkUsageHistory[teamB.label][rinkKey] = (teamRinkUsageHistory[teamB.label][rinkKey] || 0) + 1;
+
+            const distA = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamA.playerCount);
+            const distB = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamB.playerCount);
+
+            roundFixtures.push({
+              round,
+              greenNumber: chosenSlot.green,
+              rinkNumber: chosenSlot.rink,
+              teamA: { ...teamA, bowlDist: distA },
+              teamB: { ...teamB, bowlDist: distB },
+              isBye: false,
+              note: `${format.targetTeamSize * format.bowlsPerPlayer} total bowls per team \u2022 Equalized across players (max 4 bowls/player).`
+            });
+          }
+
+          if (byeFixture) roundFixtures.push(byeFixture);
+          fullSchedule.push(roundFixtures);
         }
 
-        const matchedThisRound = new Set();
+        return fullSchedule;
+      }
 
-        for (let i = 0; i < effectiveTeams; i++) {
-          const idxA = rotated[i];
-          const teamA = teamsList[idxA];
-          if (matchedThisRound.has(teamA.label)) continue;
+      const activeTeamLabels = activeTeams.map(t => t.label);
+      const completedRoundsCount = {};
+      activeTeamLabels.forEach(lbl => {
+        completedRoundsCount[lbl] = 0;
+      });
+      const retainedRinkByePriorityTeamLabels = new Set();
 
-          for (let j = i + 1; j < effectiveTeams; j++) {
-            const idxB = rotated[j];
-            const teamB = teamsList[idxB];
-            if (matchedThisRound.has(teamB.label)) continue;
+      function scorePairOpponentPreference(teamA, teamB) {
+        const playedBefore = teamOpponentHistory[teamA.label].has(teamB.label) ||
+                             teamOpponentHistory[teamB.label].has(teamA.label);
+        const remA = Math.max(0, totalRounds - (completedRoundsCount[teamA.label] || 0));
+        const remB = Math.max(0, totalRounds - (completedRoundsCount[teamB.label] || 0));
+        return (playedBefore ? 10000 : 0) - ((remA + remB) * 50);
+      }
 
-            const hasPlayedBefore = teamOpponentHistory[teamA.label].has(teamB.label);
+      function selectBestMatchupsForRound(teamsNeedingRound, priorityByeSet) {
+        const pool = [...teamsNeedingRound];
+        const chosenMatches = [];
+        const usedLabels = new Set();
 
-            if (!hasPlayedBefore || round > (effectiveTeams - 1)) {
-              matchedThisRound.add(teamA.label);
-              matchedThisRound.add(teamB.label);
-
-              teamOpponentHistory[teamA.label].add(teamB.label);
-              teamOpponentHistory[teamB.label].add(teamA.label);
-
-              if (teamA.label === 'BYE_DUMMY' || teamB.label === 'BYE_DUMMY') {
-                const activeTeam = teamA.label === 'BYE_DUMMY' ? teamB : teamA;
-                byeFixture = {
-                  round,
-                  greenNumber: 0,
-                  rinkNumber: 0,
-                  teamA: activeTeam,
-                  teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '' },
-                  isBye: true,
-                  note: `${activeTeam.label} (${activeTeam.playerCount} Bowlers) has a scheduled sit-out bye in Game ${round}.`
-                };
-              } else {
-                rawPairs.push({ teamA, teamB });
-              }
-              break;
+        function pickOpponentFor(anchorTeam, candidates) {
+          let bestIdx = -1;
+          let bestScore = Infinity;
+          for (let k = 0; k < candidates.length; k++) {
+            const cand = candidates[k];
+            if (usedLabels.has(cand.label) || cand.label === anchorTeam.label) continue;
+            const sc = scorePairOpponentPreference(anchorTeam, cand);
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestIdx = k;
             }
+          }
+          return bestIdx;
+        }
+
+        const priorityAnchors = pool.filter(t => priorityByeSet.has(t.label));
+        const otherAnchors = pool.filter(t => !priorityByeSet.has(t.label));
+        const orderedAnchors = [...priorityAnchors, ...otherAnchors];
+
+        for (let i = 0; i < orderedAnchors.length; i++) {
+          const teamA = orderedAnchors[i];
+          if (usedLabels.has(teamA.label)) continue;
+
+          const oppIdx = pickOpponentFor(teamA, pool);
+          if (oppIdx !== -1) {
+            const teamB = pool[oppIdx];
+            usedLabels.add(teamA.label);
+            usedLabels.add(teamB.label);
+            const isPriorityMatch = priorityByeSet.has(teamA.label) || priorityByeSet.has(teamB.label);
+            chosenMatches.push({
+              teamA,
+              teamB,
+              isPriorityMatch
+            });
           }
         }
 
+        return chosenMatches;
+      }
+
+      let previousRoundByeTeamLabels = new Set();
+      let roundIndex = 1;
+      const maxSafetyIterations = Math.max(totalRounds * 4, totalRounds + 20);
+
+      while (activeTeamLabels.some(lbl => completedRoundsCount[lbl] < totalRounds) && roundIndex <= maxSafetyIterations) {
+        const teamsNeedingRound = activeTeams.filter(t => completedRoundsCount[t.label] < totalRounds);
+        if (teamsNeedingRound.length === 0) break;
+
+        const priorityByeSetForRound = new Set([...previousRoundByeTeamLabels, ...retainedRinkByePriorityTeamLabels]);
+        const roundMatchups = selectBestMatchupsForRound(teamsNeedingRound, priorityByeSetForRound);
+
+        const pairedTeamLabels = new Set();
+        roundMatchups.forEach(m => {
+          pairedTeamLabels.add(m.teamA.label);
+          pairedTeamLabels.add(m.teamB.label);
+        });
+        const unmatchedTeams = teamsNeedingRound.filter(t => !pairedTeamLabels.has(t.label));
+
+        const totalMatchesInRound = roundMatchups.length;
+        const exceedsRinkCapacity = totalMatchesInRound > totalAvailableRinks;
+
+        if (exceedsRinkCapacity && roundIndex === 1) {
+          roundRobinRinkOverflowWarningActive = true;
+        }
+
+        const sortedMatchups = [...roundMatchups].sort((a, b) => {
+          if (a.isPriorityMatch !== b.isPriorityMatch) {
+            return a.isPriorityMatch ? -1 : 1;
+          }
+          return 0;
+        });
+
+        const rinkPlayingMatchups = exceedsRinkCapacity
+          ? sortedMatchups.slice(0, totalAvailableRinks)
+          : sortedMatchups;
+        const overflowMatchups = exceedsRinkCapacity
+          ? sortedMatchups.slice(totalAvailableRinks)
+          : [];
+
         const assignedRinkIndices = new Set();
         const roundFixtures = [];
+        const currentRoundByeLabels = new Set();
 
-        for (const pair of rawPairs) {
-          const { teamA, teamB } = pair;
+        for (let mIdx = 0; mIdx < rinkPlayingMatchups.length; mIdx++) {
+          const { teamA, teamB } = rinkPlayingMatchups[mIdx];
+
           let bestSlotIndex = -1;
-          let minPenalty = 999999;
+          let bestPenalty = Infinity;
 
           for (let slotIdx = 0; slotIdx < availableRinkSlots.length; slotIdx++) {
             if (assignedRinkIndices.has(slotIdx)) continue;
 
             const slot = availableRinkSlots[slotIdx];
             const rinkKey = `G${slot.green}-R${slot.rink}`;
+            const greenKey = `${slot.green}`;
 
-            const visitsA = teamRinkUsageHistory[teamA.label][rinkKey] || 0;
-            const visitsB = teamRinkUsageHistory[teamB.label][rinkKey] || 0;
-            const penalty = (visitsA * 10) + (visitsB * 10);
+            const rinkVisitsA = teamRinkUsageHistory[teamA.label][rinkKey] || 0;
+            const rinkVisitsB = teamRinkUsageHistory[teamB.label][rinkKey] || 0;
+            const sameRinkPenalty = ((rinkVisitsA > 0 ? 10000 + rinkVisitsA * 1000 : 0) +
+                                    (rinkVisitsB > 0 ? 10000 + rinkVisitsB * 1000 : 0));
 
-            if (penalty < minPenalty) {
-              minPenalty = penalty;
+            let sameGreenPenalty = 0;
+            if (hasMultipleGreens) {
+              const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
+              const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
+              sameGreenPenalty = (greenVisitsA * 100) + (greenVisitsB * 100);
+            }
+
+            const totalPenalty = sameRinkPenalty + sameGreenPenalty + (slotIdx * 0.01);
+            if (totalPenalty < bestPenalty) {
+              bestPenalty = totalPenalty;
               bestSlotIndex = slotIdx;
             }
           }
 
           if (bestSlotIndex === -1) {
-            bestSlotIndex = roundFixtures.length % (availableRinkSlots.length || 1);
+            bestSlotIndex = mIdx % availableRinkSlots.length;
           }
+
           const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 'A', rink: 1 };
           assignedRinkIndices.add(bestSlotIndex);
 
           const rinkKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
+          const greenKey = `${chosenSlot.green}`;
+
           teamRinkUsageHistory[teamA.label][rinkKey] = (teamRinkUsageHistory[teamA.label][rinkKey] || 0) + 1;
           teamRinkUsageHistory[teamB.label][rinkKey] = (teamRinkUsageHistory[teamB.label][rinkKey] || 0) + 1;
+          teamGreenUsageHistory[teamA.label][greenKey] = (teamGreenUsageHistory[teamA.label][greenKey] || 0) + 1;
+          teamGreenUsageHistory[teamB.label][greenKey] = (teamGreenUsageHistory[teamB.label][greenKey] || 0) + 1;
+
+          teamOpponentHistory[teamA.label].add(teamB.label);
+          teamOpponentHistory[teamB.label].add(teamA.label);
+
+          completedRoundsCount[teamA.label] = (completedRoundsCount[teamA.label] || 0) + 1;
+          completedRoundsCount[teamB.label] = (completedRoundsCount[teamB.label] || 0) + 1;
+
+          retainedRinkByePriorityTeamLabels.delete(teamA.label);
+          retainedRinkByePriorityTeamLabels.delete(teamB.label);
 
           const distA = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamA.playerCount);
           const distB = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamB.playerCount);
 
           roundFixtures.push({
-            round,
+            round: roundIndex,
             greenNumber: chosenSlot.green,
             rinkNumber: chosenSlot.rink,
             teamA: { ...teamA, bowlDist: distA },
             teamB: { ...teamB, bowlDist: distB },
             isBye: false,
-            note: `${format.targetTeamSize * format.bowlsPerPlayer} total bowls per team • Equalized across players (max 4 bowls/player).`
+            note: `${format.targetTeamSize * format.bowlsPerPlayer} total bowls per team \u2022 Equalized across players (max 4 bowls/player).`
           });
         }
 
-        if (byeFixture) {
-          roundFixtures.push(byeFixture);
-        }
+        overflowMatchups.forEach(({ teamA, teamB }) => {
+          [teamA, teamB].forEach(remTeam => {
+            if (completedRoundsCount[remTeam.label] >= totalRounds) return;
+            currentRoundByeLabels.add(remTeam.label);
+            retainedRinkByePriorityTeamLabels.add(remTeam.label);
+            const distTeam = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, remTeam.playerCount);
+            roundFixtures.push({
+              round: roundIndex,
+              greenNumber: 0,
+              rinkNumber: 0,
+              teamA: { ...remTeam, bowlDist: distTeam },
+              teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '', isBye: true },
+              isBye: true,
+              note: `${remTeam.label} (${remTeam.playerCount} Bowlers) allocated a bye in Round ${roundIndex} due to available rink limit.`
+            });
+          });
+        });
 
+        unmatchedTeams.forEach(unmatchedTeam => {
+          if (currentRoundByeLabels.has(unmatchedTeam.label) || completedRoundsCount[unmatchedTeam.label] >= totalRounds) return;
+          currentRoundByeLabels.add(unmatchedTeam.label);
+          completedRoundsCount[unmatchedTeam.label] = (completedRoundsCount[unmatchedTeam.label] || 0) + 1;
+          retainedRinkByePriorityTeamLabels.delete(unmatchedTeam.label);
+          const distTeam = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, unmatchedTeam.playerCount);
+          roundFixtures.push({
+            round: roundIndex,
+            greenNumber: 0,
+            rinkNumber: 0,
+            teamA: { ...unmatchedTeam, bowlDist: distTeam },
+            teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '', isBye: true },
+            isBye: true,
+            note: `${unmatchedTeam.label} (${unmatchedTeam.playerCount} Bowlers) allocated a bye in Round ${roundIndex}.`
+          });
+        });
+
+        previousRoundByeTeamLabels = currentRoundByeLabels;
         fullSchedule.push(roundFixtures);
+        roundIndex += 1;
       }
 
       return fullSchedule;
-    }
-
-    function getFormattedPlayerName(teamIdx, posIdx) {
-      const posTitle = POSITIONS[posIdx] || `Player ${posIdx + 1}`;
-      const customName = masterRoster[teamIdx] ? masterRoster[teamIdx][posIdx]?.trim() : '';
-      if (customName) {
-        return `${posTitle} (<span class="text-purple-700 font-extrabold">${customName.toUpperCase()}</span>)`;
-      }
-      return `${posTitle} (${posTitle})`;
     }
 
     function getTeamScheduleBadge(teamLabel) {
@@ -3187,7 +3100,10 @@
     }
 
     function buildTeamScorecardHTML(teamLabel, customMatchCount = null) {
-      const matchCount = customMatchCount !== null ? customMatchCount : (state.selectedRounds || 3);
+      const generatedRoundsCount = (state.schedule || []).length;
+      const matchCount = customMatchCount !== null
+        ? customMatchCount
+        : Math.max(state.selectedRounds || 3, generatedRoundsCount);
       let rowsHTML = '';
       let sumEnds = 0;
       let sumPtsFor = 0;
@@ -3213,7 +3129,7 @@
         const roundFixtures = (state.schedule || [])[m - 1] || [];
         const fixture = roundFixtures.find(f => f.teamA?.label === teamLabel || f.teamB?.label === teamLabel);
         if (fixture) {
-          rinkDisplay = fixture.isBye ? 'BYE' : `${fixture.rinkNumber}`;
+          rinkDisplay = fixture.isBye ? 'BYE' : `${fixture.greenNumber}${fixture.rinkNumber}`;
         }
 
         const matchData = (matchResultStore[teamLabel] && matchResultStore[teamLabel][m]) || { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
@@ -3238,14 +3154,14 @@
           hasPtsAgst = true;
         }
 
-        const wClass = currentVal === 'W' 
-          ? 'bg-emerald-600 text-white font-extrabold shadow-xs' 
+        const wClass = currentVal === 'W'
+          ? 'bg-emerald-600 text-white font-extrabold shadow-xs'
           : 'bg-slate-100 text-slate-500 hover:bg-emerald-100 hover:text-emerald-800 font-semibold';
-        const dClass = currentVal === 'D' 
-          ? 'bg-amber-500 text-white font-extrabold shadow-xs' 
+        const dClass = currentVal === 'D'
+          ? 'bg-amber-500 text-white font-extrabold shadow-xs'
           : 'bg-slate-100 text-slate-500 hover:bg-amber-100 hover:text-amber-800 font-semibold';
-        const lClass = currentVal === 'L' 
-          ? 'bg-rose-600 text-white font-extrabold shadow-xs' 
+        const lClass = currentVal === 'L'
+          ? 'bg-rose-600 text-white font-extrabold shadow-xs'
           : 'bg-slate-100 text-slate-500 hover:bg-rose-100 hover:text-rose-800 font-semibold';
 
         const safeLabel = teamLabel.replace(/\s+/g, '_');
@@ -3265,7 +3181,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ends"
                 data-team="${teamLabel}" data-match="${m}" data-field="ends" data-col="0"
-                value="${matchData.ends || ''}" 
+                value="${matchData.ends || ''}"
                 placeholder="0"
                 oninput="setScoreMetric('${teamLabel}', ${m}, 'ends', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
@@ -3275,7 +3191,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ptsFor"
                 data-team="${teamLabel}" data-match="${m}" data-field="ptsFor" data-col="1"
-                value="${matchData.ptsFor || ''}" 
+                value="${matchData.ptsFor || ''}"
                 placeholder="0"
                 oninput="setScoreMetric('${teamLabel}', ${m}, 'ptsFor', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
@@ -3285,7 +3201,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ptsAgainst"
                 data-team="${teamLabel}" data-match="${m}" data-field="ptsAgainst" data-col="2"
-                value="${matchData.ptsAgainst || ''}" 
+                value="${matchData.ptsAgainst || ''}"
                 placeholder="0"
                 oninput="setScoreMetric('${teamLabel}', ${m}, 'ptsAgainst', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
@@ -3302,7 +3218,7 @@
           <table class="w-full text-center text-[10px] sm:text-xs border-collapse table-fixed">
             <thead>
               <tr class="bg-slate-100 text-slate-600 font-extrabold border-b border-slate-200">
-                <th class="p-1 sm:p-1.5 border-r border-slate-200 w-[15%] sm:w-[12%] align-middle">Game</th>
+                <th class="p-1 sm:p-1.5 border-r border-slate-200 w-[15%] sm:w-[12%] align-middle">Round</th>
                 <th class="p-1 sm:p-1.5 border-r border-slate-200 w-[11%] align-middle">Rink</th>
                 <th class="p-1 sm:p-1.5 border-r border-slate-200 w-[29%] sm:w-[32%] align-middle">Result</th>
                 <th class="p-1 sm:p-1.5 border-r border-slate-200 w-[14%] sm:w-[14%] leading-tight align-middle">Ends<br>Won</th>
@@ -3339,7 +3255,7 @@
           tr.className = m.isBye ? 'bg-amber-50/70 hover:bg-amber-100/50' : 'hover:bg-slate-50';
 
           const greenRinkCell = m.isBye
-            ? '<span class="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-extrabold text-[11px]">SIT-OUT BYE</span>'
+            ? '<span class="px-2 py-0.5 rounded bg-amber-200 text-amber-900 font-extrabold text-[11px]">BYE</span>'
             : `<span class="font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">Green ${m.greenNumber} &bull; Rink ${m.rinkNumber}</span>`;
 
           const idxA = parseTeamIndexFromLabel(m.teamA.label);
@@ -3350,7 +3266,7 @@
 
           let teamBContent;
           if (m.isBye) {
-            teamBContent = '<span class="text-amber-700 font-bold italic">Resting</span>';
+            teamBContent = '<span class="text-amber-700 font-bold italic">BYE</span>';
           } else {
             const idxB = parseTeamIndexFromLabel(m.teamB.label);
             teamBContent = `
@@ -3360,10 +3276,10 @@
           }
 
           tr.innerHTML = `
-            <td class="p-3 font-extrabold text-slate-700 align-top">Game ${roundNum}</td>
+            <td class="p-3 font-extrabold text-slate-700 align-top">Round ${roundNum}</td>
             <td class="p-3 align-top">${greenRinkCell}</td>
             <td class="p-3 align-top">${teamAContent}</td>
-            <td class="p-3 text-center font-black text-slate-400 align-top">VS</td>
+            <td class="p-3 text-center font-black text-slate-400 align-top">${m.isBye ? 'BYE' : 'VS'}</td>
             <td class="p-3 align-top">${teamBContent}</td>
             <td class="p-3 text-slate-500 text-[11px] align-top">${m.note}</td>
           `;
@@ -3633,9 +3549,7 @@
           const entry = entries[idx];
           const canAutoQualify = qualificationDetermined && !entry.pendingPlayoffTie && entry.isQualified !== false;
           if (idx < baseSpots) {
-            if (canAutoQualify) {
-              allocatedSpotsCount += 1;
-            }
+            if (canAutoQualify) allocatedSpotsCount += 1;
           } else {
             nonQualifiedPool.push({
               ...entry,
@@ -3663,7 +3577,7 @@
           return a.originalIdx - b.originalIdx;
         });
 
-        let spotsToAssign = Math.min(remainingLeftoverSpots, rankedPool.length);
+        const spotsToAssign = Math.min(remainingLeftoverSpots, rankedPool.length);
         let idx = 0;
         while (idx < spotsToAssign) {
           const current = rankedPool[idx];
@@ -3678,9 +3592,7 @@
             const lastTiedIdx = rankedPool.reduce((last, item, i) => (
               tiedGroup.some(tg => tg.team.label === item.team.label) ? i : last
             ), -1);
-            if (lastTiedIdx >= spotsToAssign) {
-              break;
-            }
+            if (lastTiedIdx >= spotsToAssign) break;
           }
           if (current.canAutoQualify) {
             resolvedPerSectionSpots[current.sectionIndex] += 1;
@@ -3850,7 +3762,7 @@
 
       if (teams.length === 0) {
         if (badge) {
-          badge.innerText = `Section Size: ${sizeLabel} • Top ${qualCount} Qualify • ${totalTeamBowls} Bowls/Team`;
+          badge.innerText = `Section Size: ${sizeLabel} \u2022 Top ${qualCount} Qualify \u2022 ${totalTeamBowls} Bowls/Team`;
         }
         container.innerHTML = `<div class="col-span-full p-6 text-center text-slate-400 italic">No teams registered to generate sections.</div>`;
         return;
@@ -3865,7 +3777,7 @@
       const sectionsStandings = getSectionPlayStandingsBySection();
 
       if (badge) {
-        badge.innerText = `Section Size: ${sizeLabel} • ${targetTotalSpots} Total Qualifying Spots • ${totalTeamBowls} Bowls/Team`;
+        badge.innerText = `Section Size: ${sizeLabel} \u2022 ${targetTotalSpots} Total Qualifying Spots \u2022 ${totalTeamBowls} Bowls/Team`;
       }
 
       if (heading) {
@@ -3900,7 +3812,7 @@
               <td class="p-2 text-center text-slate-600 font-semibold">${team.playerCount}</td>
               <td class="p-2 text-center text-emerald-800 font-bold text-[11px]">${bowlsBreakdown}</td>
               <td class="p-2 text-right">
-                ${isQualSlot 
+                ${isQualSlot
                   ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">Qualifying Spot</span>`
                   : `<span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-500">Section</span>`}
               </td>
@@ -3980,9 +3892,7 @@
       if (count < 2) return [];
 
       const list = [...sectionTeams];
-      if (list.length % 2 !== 0) {
-        list.push(null);
-      }
+      if (list.length % 2 !== 0) list.push(null);
       const n = list.length;
       const totalRounds = n - 1;
       const rot = list.slice(1);
@@ -3994,11 +3904,7 @@
           const teamA = roundList[m];
           const teamB = roundList[n - 1 - m];
           if (teamA && teamB) {
-            pairings.push({
-              sectionLetter,
-              teamA,
-              teamB
-            });
+            pairings.push({ sectionLetter, teamA, teamB });
           }
         }
         rot.unshift(rot.pop());
@@ -4041,10 +3947,7 @@
           }
         });
 
-        sections.push({
-          sectionLetter,
-          teams: paddedSectionTeams
-        });
+        sections.push({ sectionLetter, teams: paddedSectionTeams });
         remainingMatchesBySection.push(buildSectionRoundRobinPairings(paddedSectionTeams, sectionLetter));
       });
 
@@ -4273,7 +4176,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ends"
                 data-team="${storeKeyPrefix}" data-match="${m}" data-field="ends" data-col="0" data-max-matches="${matchCount}"
-                value="${endsVal}" 
+                value="${endsVal}"
                 placeholder="0"
                 ${isByeGame ? 'readonly' : `oninput="setScoreMetric('${storeKeyPrefix}', ${m}, 'ends', this.value)" onblur="handleScoreMetricBlur('${storeKeyPrefix}')"`}
                 class="scorecard-nav-input w-full text-center ${isByeGame ? 'bg-slate-100 text-slate-600 cursor-default' : 'bg-slate-50 text-slate-800 focus:bg-white focus:border-bowls-700'} border border-slate-200 rounded py-0.5 text-[10px] sm:text-xs font-bold outline-none transition"
@@ -4283,7 +4186,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ptsFor"
                 data-team="${storeKeyPrefix}" data-match="${m}" data-field="ptsFor" data-col="1" data-max-matches="${matchCount}"
-                value="${ptsForVal}" 
+                value="${ptsForVal}"
                 placeholder="0"
                 ${isByeGame ? 'readonly' : `oninput="setScoreMetric('${storeKeyPrefix}', ${m}, 'ptsFor', this.value)" onblur="handleScoreMetricBlur('${storeKeyPrefix}')"`}
                 class="scorecard-nav-input w-full text-center ${isByeGame ? 'bg-slate-100 text-slate-600 cursor-default' : 'bg-slate-50 text-slate-800 focus:bg-white focus:border-bowls-700'} border border-slate-200 rounded py-0.5 text-[10px] sm:text-xs font-bold outline-none transition"
@@ -4293,7 +4196,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ptsAgainst"
                 data-team="${storeKeyPrefix}" data-match="${m}" data-field="ptsAgainst" data-col="2" data-max-matches="${matchCount}"
-                value="${ptsAgstVal}" 
+                value="${ptsAgstVal}"
                 placeholder="0"
                 ${isByeGame ? 'readonly' : `oninput="setScoreMetric('${storeKeyPrefix}', ${m}, 'ptsAgainst', this.value)" onblur="handleScoreMetricBlur('${storeKeyPrefix}')"`}
                 class="scorecard-nav-input w-full text-center ${isByeGame ? 'bg-slate-100 text-slate-600 cursor-default' : 'bg-slate-50 text-slate-800 focus:bg-white focus:border-bowls-700'} border border-slate-200 rounded py-0.5 text-[10px] sm:text-xs font-bold outline-none transition"
@@ -4341,7 +4244,7 @@
       if (!container) return;
       container.innerHTML = '';
 
-      const { sections, teamScheduleMap } = generateSectionPlayScheduleData();
+      const { teamScheduleMap } = generateSectionPlayScheduleData();
       const sortedTeams = Object.values(teamScheduleMap).sort((a, b) =>
         a.team.label.localeCompare(b.team.label, undefined, { numeric: true })
       );
@@ -4447,10 +4350,10 @@
     }
 
     function getBracketSeedingOrderForSize(size) {
-      let rounds = Math.log2(size) - 1;
+      const rounds = Math.log2(size) - 1;
       let seeds = [1, 2];
       for (let i = 0; i < rounds; i++) {
-        let nextSeeds = [];
+        const nextSeeds = [];
         for (let j = 0; j < seeds.length; j++) {
           nextSeeds.push(seeds[j]);
           nextSeeds.push(2 * seeds.length + 1 - seeds[j]);
@@ -4542,19 +4445,12 @@
             const existingInfo = teamRoundStatus[t.label][m] || {};
             let resolvedLabel = m === 1 ? getWinnersRoundName(1) : `${m}`;
 
-            if (m === 1) {
-              resolvedLabel = getWinnersRoundName(1);
-            } else if (bracketState === 'WINNERS') {
-              resolvedLabel = getWinnersRoundName(winnersRound);
-            } else if (bracketState === 'LOSERS') {
-              resolvedLabel = getLosersRoundName(losersRound);
-            } else if (bracketState === 'GRAND_FINAL') {
-              resolvedLabel = 'Grand Final';
-            } else if (bracketState === 'GRAND_FINAL_REPLAY') {
-              resolvedLabel = 'If 1st Loss Final';
-            } else if (bracketState === 'DONE') {
-              resolvedLabel = '--';
-            }
+            if (m === 1) resolvedLabel = getWinnersRoundName(1);
+            else if (bracketState === 'WINNERS') resolvedLabel = getWinnersRoundName(winnersRound);
+            else if (bracketState === 'LOSERS') resolvedLabel = getLosersRoundName(losersRound);
+            else if (bracketState === 'GRAND_FINAL') resolvedLabel = 'Grand Final';
+            else if (bracketState === 'GRAND_FINAL_REPLAY') resolvedLabel = 'If 1st Loss Final';
+            else if (bracketState === 'DONE') resolvedLabel = '--';
 
             teamRoundStatus[t.label][m] = {
               ...existingInfo,
@@ -4564,33 +4460,20 @@
             const outcome = (teamStore[m] && teamStore[m].outcome) || '';
             const isAutoBye = (m === 1 && existingInfo.status === 'BYE');
 
-            if (bracketState === 'DONE') {
-              continue;
-            }
+            if (bracketState === 'DONE') continue;
 
             if (outcome === 'W' || isAutoBye) {
               if (bracketState === 'WINNERS') {
-                if (winnersRound < baseBracketRounds) {
-                  winnersRound += 1;
-                } else if (isWinningLoserFinal) {
-                  bracketState = 'GRAND_FINAL';
-                } else {
-                  bracketState = 'DONE';
-                }
+                if (winnersRound < baseBracketRounds) winnersRound += 1;
+                else if (isWinningLoserFinal) bracketState = 'GRAND_FINAL';
+                else bracketState = 'DONE';
               } else if (bracketState === 'LOSERS') {
-                if (losersRound < losersRoundsCount) {
-                  losersRound += 1;
-                } else if (isWinningLoserFinal) {
-                  bracketState = 'GRAND_FINAL';
-                } else {
-                  bracketState = 'DONE';
-                }
+                if (losersRound < losersRoundsCount) losersRound += 1;
+                else if (isWinningLoserFinal) bracketState = 'GRAND_FINAL';
+                else bracketState = 'DONE';
               } else if (bracketState === 'GRAND_FINAL') {
-                if (hadLossBeforeFinal && keepBothLivesInFinal) {
-                  bracketState = 'GRAND_FINAL_REPLAY';
-                } else {
-                  bracketState = 'DONE';
-                }
+                if (hadLossBeforeFinal && keepBothLivesInFinal) bracketState = 'GRAND_FINAL_REPLAY';
+                else bracketState = 'DONE';
               } else if (bracketState === 'GRAND_FINAL_REPLAY') {
                 bracketState = 'DONE';
               }
@@ -4696,7 +4579,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ends"
                 data-team="${storeKeyPrefix}" data-match="${m}" data-field="ends" data-col="0"
-                value="${matchData.ends || ''}" 
+                value="${matchData.ends || ''}"
                 placeholder="0"
                 oninput="setScoreMetric('${storeKeyPrefix}', ${m}, 'ends', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
@@ -4706,7 +4589,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ptsFor"
                 data-team="${storeKeyPrefix}" data-match="${m}" data-field="ptsFor" data-col="1"
-                value="${matchData.ptsFor || ''}" 
+                value="${matchData.ptsFor || ''}"
                 placeholder="0"
                 oninput="setScoreMetric('${storeKeyPrefix}', ${m}, 'ptsFor', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
@@ -4716,7 +4599,7 @@
               <input type="text" inputmode="numeric" pattern="[0-9]*"
                 id="scorecard_input_${safeLabel}_${m}_ptsAgainst"
                 data-team="${storeKeyPrefix}" data-match="${m}" data-field="ptsAgainst" data-col="2"
-                value="${matchData.ptsAgainst || ''}" 
+                value="${matchData.ptsAgainst || ''}"
                 placeholder="0"
                 oninput="setScoreMetric('${storeKeyPrefix}', ${m}, 'ptsAgainst', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
@@ -4805,9 +4688,7 @@
           const teamGames = (teamScheduleMap[t.label] && teamScheduleMap[t.label].games) || [];
           const numGames = teamGames.length;
 
-          if (numGames === 0) {
-            allResultsEntered = false;
-          }
+          if (numGames === 0) allResultsEntered = false;
 
           let wins = 0;
           let draws = 0;
@@ -4824,9 +4705,6 @@
             if (isByeGame) {
               wins += 1;
               matchPts += winPts;
-              endsWon += 0;
-              ptsFor += 0;
-              ptsAgainst += 0;
               continue;
             }
 
@@ -4850,15 +4728,9 @@
               losses += 1;
             }
 
-            if (hasEndsVal) {
-              endsWon += parseInt(matchData.ends, 10) || 0;
-            }
-            if (hasPtsForVal) {
-              ptsFor += parseInt(matchData.ptsFor, 10) || 0;
-            }
-            if (hasPtsAgstVal) {
-              ptsAgainst += parseInt(matchData.ptsAgainst, 10) || 0;
-            }
+            if (hasEndsVal) endsWon += parseInt(matchData.ends, 10) || 0;
+            if (hasPtsForVal) ptsFor += parseInt(matchData.ptsFor, 10) || 0;
+            if (hasPtsAgstVal) ptsAgainst += parseInt(matchData.ptsAgainst, 10) || 0;
           }
 
           return {
@@ -4876,9 +4748,7 @@
           };
         });
 
-        if (!allResultsEntered) {
-          allSectionsResultsEntered = false;
-        }
+        if (!allResultsEntered) allSectionsResultsEntered = false;
 
         sectionsData.push({
           sectionLetter: sec.sectionLetter,
@@ -4891,9 +4761,7 @@
         secData.allSectionsResultsEntered = allSectionsResultsEntered;
         secData.rankedTeams.sort((a, b) => {
           if (b.matchPts !== a.matchPts) return b.matchPts - a.matchPts;
-          if (!allSectionsResultsEntered) {
-            return a.originalIdx - b.originalIdx;
-          }
+          if (!allSectionsResultsEntered) return a.originalIdx - b.originalIdx;
           const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true, secData.rankedTeams);
           if (cmp !== 0) return cmp;
           return a.originalIdx - b.originalIdx;
@@ -4934,16 +4802,10 @@
         const resA = (teamA.headToHead || {})[teamB.team.label];
         const resB = (teamB.headToHead || {})[teamA.team.label];
         if (resA === 'W' && resB === 'L') {
-          return {
-            applies: true,
-            orderMap: { [teamA.team.label]: 0, [teamB.team.label]: 1 }
-          };
+          return { applies: true, orderMap: { [teamA.team.label]: 0, [teamB.team.label]: 1 } };
         }
         if (resB === 'W' && resA === 'L') {
-          return {
-            applies: true,
-            orderMap: { [teamB.team.label]: 0, [teamA.team.label]: 1 }
-          };
+          return { applies: true, orderMap: { [teamB.team.label]: 0, [teamA.team.label]: 1 } };
         }
         return { applies: false, orderMap: null };
       }
@@ -4955,9 +4817,7 @@
         )
       );
 
-      if (!clearWinner) {
-        return { applies: false, orderMap: null };
-      }
+      if (!clearWinner) return { applies: false, orderMap: null };
 
       const orderMap = {};
       orderMap[clearWinner.team.label] = 0;
@@ -4988,16 +4848,12 @@
           }
         } else if (criterion === 'head_to_head_winner') {
           if (isSectionPlayContext && a.headToHead && b.headToHead) {
-            const group = Array.isArray(contextPool)
-              ? getTiedGroupEntries(a, contextPool)
-              : [a, b];
+            const group = Array.isArray(contextPool) ? getTiedGroupEntries(a, contextPool) : [a, b];
             const h2hResolution = resolveHeadToHeadWinnerBiasForGroup(group);
             if (h2hResolution.applies && h2hResolution.orderMap) {
               const rankA = h2hResolution.orderMap[a.team.label];
               const rankB = h2hResolution.orderMap[b.team.label];
-              if (rankA !== undefined && rankB !== undefined && rankA !== rankB) {
-                return rankA - rankB;
-              }
+              if (rankA !== undefined && rankB !== undefined && rankA !== rankB) return rankA - rankB;
             }
           }
         } else if (criterion === 'winning_ends') {
@@ -5012,7 +4868,7 @@
             const poDiffA = poA.ptsFor - poA.ptsAgst;
             const poDiffB = poB.ptsFor - poB.ptsAgst;
             if (poDiffB !== poDiffA) return poDiffB - poDiffA;
-            if (poB.ptsFor !== poA.ptsFor) return poB.ptsFor - a.ptsFor;
+            if (poB.ptsFor !== poA.ptsFor) return poB.ptsFor - poA.ptsFor;
           }
         }
       }
@@ -5032,9 +4888,7 @@
       }
       if (criterion === 'head_to_head_winner') {
         if (!isSectionPlayContext || !a.headToHead || !b.headToHead) return false;
-        const group = Array.isArray(contextPool)
-          ? getTiedGroupEntries(a, contextPool)
-          : [a, b];
+        const group = Array.isArray(contextPool) ? getTiedGroupEntries(a, contextPool) : [a, b];
         const h2hResolution = resolveHeadToHeadWinnerBiasForGroup(group);
         if (!h2hResolution.applies || !h2hResolution.orderMap) return false;
         const rankA = h2hResolution.orderMap[a.team.label];
@@ -5062,22 +4916,16 @@
       for (const criterion of priorityOrder) {
         if (criterion === 'one_end_play_off') break;
         if (criterion === 'head_to_head_winner') {
-          const group = Array.isArray(contextPool)
-            ? getTiedGroupEntries(a, contextPool)
-            : [a, b];
+          const group = Array.isArray(contextPool) ? getTiedGroupEntries(a, contextPool) : [a, b];
           const h2hResolution = resolveHeadToHeadWinnerBiasForGroup(group);
           if (h2hResolution.applies && h2hResolution.orderMap) {
             const rankA = h2hResolution.orderMap[a.team.label];
             const rankB = h2hResolution.orderMap[b.team.label];
-            if (rankA !== undefined && rankB !== undefined && rankA !== rankB) {
-              return false;
-            }
+            if (rankA !== undefined && rankB !== undefined && rankA !== rankB) return false;
           }
           continue;
         }
-        if (doesCriterionBreakTieBetweenEntries(a, b, criterion, true, contextPool)) {
-          return false;
-        }
+        if (doesCriterionBreakTieBetweenEntries(a, b, criterion, true, contextPool)) return false;
       }
       return true;
     }
@@ -5091,14 +4939,10 @@
 
     function getTriggeredSectionPlayTieBreaks() {
       const triggered = [];
-      if (state.selectedTournamentFormat !== 'sectionKnockout') {
-        return triggered;
-      }
+      if (state.selectedTournamentFormat !== 'sectionKnockout') return triggered;
 
       const teams = calculateSectionPlayTeams();
-      if (teams.length < 2) {
-        return triggered;
-      }
+      if (teams.length < 2) return triggered;
 
       const sectionSize = resolveEffectiveSectionSize(teams.length);
       const qualMap = { top1: 1, top2: 2, top3: 3, top4: 4 };
@@ -5108,9 +4952,8 @@
 
       const sectionsStandings = getSectionPlayStandingsBySection();
       const allSectionsComplete = sectionsStandings.length > 0 && sectionsStandings.every(s => s.allResultsEntered);
-      if (!allSectionsComplete) {
-        return triggered;
-      }
+      if (!allSectionsComplete) return triggered;
+
       const priorityOrder = getActiveTieBreakOrder();
 
       sectionsStandings.forEach((secInfo, sIdx) => {
@@ -5118,7 +4961,6 @@
 
         const rankedTeams = secInfo.rankedTeams;
         const spotsInSection = perSectionSpots[sIdx] || 0;
-
         if (spotsInSection <= 0 || spotsInSection >= rankedTeams.length) return;
 
         const cutoffTeam = rankedTeams[spotsInSection - 1];
@@ -5140,12 +4982,7 @@
                 const teamA = tiedGroup[i].team;
                 const teamB = tiedGroup[j].team;
                 const matchId = `${secInfo.sectionLetter}__${teamA.label}__vs__${teamB.label}`;
-                matchups.push({
-                  matchId,
-                  sectionLetter: secInfo.sectionLetter,
-                  teamA,
-                  teamB
-                });
+                matchups.push({ matchId, sectionLetter: secInfo.sectionLetter, teamA, teamB });
               }
             }
 
@@ -5166,12 +5003,8 @@
 
     function openTieBreakResultsFromModal() {
       const modal = document.getElementById('tieBreakEndModal');
-      if (modal) {
-        modal.classList.add('hidden');
-      }
-      if (activeTieBreakSignature) {
-        lastDismissedTieBreakSignature = activeTieBreakSignature;
-      }
+      if (modal) modal.classList.add('hidden');
+      if (activeTieBreakSignature) lastDismissedTieBreakSignature = activeTieBreakSignature;
       setScheduleView('tieBreakResults');
     }
 
@@ -5198,9 +5031,7 @@
       }
       saveAppStateToLocalStorage();
       renderTieBreakResultsView();
-      if (state.viewMode === 'postSectionBracket') {
-        renderKnockoutBracketView('postSectionBracket');
-      }
+      if (state.viewMode === 'postSectionBracket') renderKnockoutBracketView('postSectionBracket');
     }
 
     function setTieBreakMatchPoints(matchId, side, field, rawVal) {
@@ -5231,9 +5062,7 @@
       }
       saveAppStateToLocalStorage();
       renderTieBreakResultsView();
-      if (state.viewMode === 'postSectionBracket') {
-        renderKnockoutBracketView('postSectionBracket');
-      }
+      if (state.viewMode === 'postSectionBracket') renderKnockoutBracketView('postSectionBracket');
     }
 
     function getRankedTiedTeamsAfterPlayoff(tieGroupInfo) {
@@ -5303,38 +5132,25 @@
           stA.playoffStats.losses += 1;
         }
 
-        const pfA = parseInt(data.ptsForA, 10) || 0;
-        const paA = parseInt(data.ptsAgstA, 10) || 0;
-        const pfB = parseInt(data.ptsForB, 10) || 0;
-        const paB = parseInt(data.ptsAgstB, 10) || 0;
-
-        stA.playoffStats.ptsFor += pfA;
-        stA.playoffStats.ptsAgst += paA;
-        stB.playoffStats.ptsFor += pfB;
-        stB.playoffStats.ptsAgst += paB;
+        stA.playoffStats.ptsFor += parseInt(data.ptsForA, 10) || 0;
+        stA.playoffStats.ptsAgst += parseInt(data.ptsAgstA, 10) || 0;
+        stB.playoffStats.ptsFor += parseInt(data.ptsForB, 10) || 0;
+        stB.playoffStats.ptsAgst += parseInt(data.ptsAgstB, 10) || 0;
       });
 
       function comparePlayoffPerformanceOnly(a, b) {
-        if (b.playoffStats.wins !== a.playoffStats.wins) {
-          return b.playoffStats.wins - a.playoffStats.wins;
-        }
+        if (b.playoffStats.wins !== a.playoffStats.wins) return b.playoffStats.wins - a.playoffStats.wins;
         const diffA = a.playoffStats.ptsFor - a.playoffStats.ptsAgst;
         const diffB = b.playoffStats.ptsFor - b.playoffStats.ptsAgst;
-        if (diffB !== diffA) {
-          return diffB - diffA;
-        }
-        if (b.playoffStats.ptsFor !== a.playoffStats.ptsFor) {
-          return b.playoffStats.ptsFor - a.playoffStats.ptsFor;
-        }
+        if (diffB !== diffA) return diffB - diffA;
+        if (b.playoffStats.ptsFor !== a.playoffStats.ptsFor) return b.playoffStats.ptsFor - a.playoffStats.ptsFor;
         return 0;
       }
 
       const anyPlayoffPlayed = Object.values(statsMap).some(item => item.playoffStats.hasPlayed);
 
       const sortedEntries = Object.values(statsMap).sort((a, b) => {
-        if (!anyPlayoffPlayed) {
-          return a.originalIdx - b.originalIdx;
-        }
+        if (!anyPlayoffPlayed) return a.originalIdx - b.originalIdx;
         const poCmp = comparePlayoffPerformanceOnly(a, b);
         if (poCmp !== 0) return poCmp;
         const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true);
@@ -5365,9 +5181,7 @@
           curr.displayRank = `#${currentRank}`;
         } else {
           curr.displayRank = '#?';
-          if (prev.displayRank === '#1' && i === 1) {
-            prev.displayRank = '#?';
-          }
+          if (prev.displayRank === '#1' && i === 1) prev.displayRank = '#?';
         }
       }
 
@@ -5411,13 +5225,13 @@
       const priorityOrder = getActiveTieBreakOrder();
       const prioritySummary = priorityOrder
         .map((k, idx) => `${idx + 1}. ${(TIE_BREAK_ITEMS[k] && TIE_BREAK_ITEMS[k].label) || k}`)
-        .join(' → ');
+        .join(' \u2192 ');
 
       let cardsHTML = `
         <div class="no-print bg-white border border-orange-200 rounded-2xl px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
             <i class="ph-bold ph-scales text-orange-600 text-lg"></i>
-            <span class="text-sm font-extrabold text-slate-900">Tie Break Results — 1 End Play Off</span>
+            <span class="text-sm font-extrabold text-slate-900">Tie Break Results &mdash; 1 End Play Off</span>
             <span class="text-[11px] font-bold text-orange-900 bg-orange-100 border border-orange-300 px-2.5 py-0.5 rounded-full">
               Auto-Populated Tied Matchups
             </span>
@@ -5436,7 +5250,7 @@
         );
 
         let matchupRowsHTML = '';
-        group.matchups.forEach((m, mIdx) => {
+        group.matchups.forEach((m) => {
           const data = tieBreakPlayoffStore[m.matchId] || {
             outcomeA: '',
             outcomeB: '',
@@ -5636,9 +5450,7 @@
       const newSignature = signatureParts.join('|');
       activeTieBreakSignature = newSignature;
 
-      if (newSignature === lastDismissedTieBreakSignature) {
-        return;
-      }
+      if (newSignature === lastDismissedTieBreakSignature) return;
 
       messagesContainer.innerHTML = tieBreakMessages
         .map(msg => `<p class="text-xs font-semibold text-orange-600 leading-relaxed">${msg}</p>`)
@@ -5683,7 +5495,7 @@
         const numSections = Math.max(1, Math.ceil(teams.length / sectionSize));
         if (heading) heading.innerText = 'Section Play Scorecards';
         if (badge) {
-          badge.innerText = `Section Play • ${numSections} Section${numSections > 1 ? 's' : ''} • ${totalTeamBowls} Bowls/Team`;
+          badge.innerText = `Section Play \u2022 ${numSections} Section${numSections > 1 ? 's' : ''} \u2022 ${totalTeamBowls} Bowls/Team`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-800 border border-blue-300';
         }
 
@@ -5703,9 +5515,7 @@
           let matchCounter = 1;
 
           const schedTeams = [...sectionTeams];
-          if (schedTeams.length % 2 !== 0) {
-            schedTeams.push({ label: 'BYE', isBye: true });
-          }
+          if (schedTeams.length % 2 !== 0) schedTeams.push({ label: 'BYE', isBye: true });
           const n = schedTeams.length;
           const totalSecRounds = n - 1;
           const rot = schedTeams.slice(1);
@@ -5803,11 +5613,9 @@
           ? 'Double Life (Winners Final & Grand Final)'
           : (lifeSys === 'doubleLifePlate' ? 'Double Life (Plate)' : 'Single Life');
 
-        if (heading) {
-          heading.innerText = `${knockoutTeams.length}-Team Knockout Brackets Scorecard`;
-        }
+        if (heading) heading.innerText = `${knockoutTeams.length}-Team Knockout Brackets Scorecard`;
         if (badge) {
-          badge.innerText = `${lifeBadgeText} • ${ruleAppliedText} (${knockoutTeams.length} Teams)`;
+          badge.innerText = `${lifeBadgeText} \u2022 ${ruleAppliedText} (${knockoutTeams.length} Teams)`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
         }
 
@@ -6008,11 +5816,8 @@
       const bottomBar = document.getElementById('bracketTreeContent');
       if (!topBar || !bottomBar) return;
 
-      if (source === 'top') {
-        bottomBar.scrollLeft = topBar.scrollLeft;
-      } else if (source === 'bottom') {
-        topBar.scrollLeft = bottomBar.scrollLeft;
-      }
+      if (source === 'top') bottomBar.scrollLeft = topBar.scrollLeft;
+      else if (source === 'bottom') topBar.scrollLeft = bottomBar.scrollLeft;
     }
 
     function updateBracketTopScrollbarWidth() {
@@ -6023,11 +5828,8 @@
 
       const contentWidth = bottomBar.scrollWidth;
       topInner.style.width = `${contentWidth}px`;
-      if (contentWidth > bottomBar.clientWidth + 2) {
-        topBar.classList.remove('hidden');
-      } else {
-        topBar.classList.add('hidden');
-      }
+      if (contentWidth > bottomBar.clientWidth + 2) topBar.classList.remove('hidden');
+      else topBar.classList.add('hidden');
       topBar.scrollLeft = bottomBar.scrollLeft;
     }
 
@@ -6065,11 +5867,7 @@
 
         if (!qualificationDetermined) {
           for (let i = 0; i < targetTotalSpots; i++) {
-            qualifiers.push({
-              label: 'TBD',
-              displayLabel: 'TBD',
-              isTBD: true
-            });
+            qualifiers.push({ label: 'TBD', displayLabel: 'TBD', isTBD: true });
           }
         } else {
           for (let s = 0; s < sectionCount; s++) {
@@ -6114,17 +5912,13 @@
           }
 
           while (qualifiers.length < targetTotalSpots) {
-            qualifiers.push({
-              label: 'TBD',
-              displayLabel: 'TBD',
-              isTBD: true
-            });
+            qualifiers.push({ label: 'TBD', displayLabel: 'TBD', isTBD: true });
           }
         }
 
         teams = qualifiers;
         const sizeDisplay = isBestMatch ? `Best Match (${resolvedSectionSize})` : `${resolvedSectionSize}`;
-        ruleAppliedText = `Section Size: ${sizeDisplay} • ${targetTotalSpots} Qualifiers`;
+        ruleAppliedText = `Section Size: ${sizeDisplay} \u2022 ${targetTotalSpots} Qualifiers`;
       } else {
         const distResult = calculateKnockoutTeamDistribution();
         teams = distResult.teams;
@@ -6138,9 +5932,7 @@
       }
 
       let bracketSize = 2;
-      while (bracketSize < teams.length) {
-        bracketSize *= 2;
-      }
+      while (bracketSize < teams.length) bracketSize *= 2;
       const totalRounds = Math.ceil(Math.log2(bracketSize));
 
       const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
@@ -6148,33 +5940,27 @@
 
       const isDoubleLifePlate = (mode === 'doubleLifeBracket') || (!isPostSection && state.selectedLifeSystem === 'doubleLifePlate');
       const isDoubleLifeWinningLoser = (mode === 'doubleLifeWinningLoser') || (!isPostSection && state.selectedLifeSystem === 'doubleLife');
-      const isAnyDoubleLife = isDoubleLifePlate || isDoubleLifeWinningLoser;
       const keepBothLivesInFinal = (state.selectedFinalLives !== 'resetToOneLife');
 
       if (heading) {
-        if (isPostSection) {
-          heading.innerText = `Post Section Play Knockout Brackets (${teams.length} Qualifiers)`;
-        } else if (isDoubleLifeWinningLoser) {
-          heading.innerText = `${teams.length}-Team Knockout Bracket Tree (Double Life - Winning Loser Final)`;
-        } else if (isDoubleLifePlate) {
-          heading.innerText = `${teams.length}-Team Knockout Bracket Tree (Double Life - Plate Round)`;
-        } else {
-          heading.innerText = `${teams.length}-Team Knockout Bracket Tree`;
-        }
+        if (isPostSection) heading.innerText = `Post Section Play Knockout Brackets (${teams.length} Qualifiers)`;
+        else if (isDoubleLifeWinningLoser) heading.innerText = `${teams.length}-Team Knockout Bracket Tree (Double Life - Winning Loser Final)`;
+        else if (isDoubleLifePlate) heading.innerText = `${teams.length}-Team Knockout Bracket Tree (Double Life - Plate Round)`;
+        else heading.innerText = `${teams.length}-Team Knockout Bracket Tree`;
       }
 
       if (badge) {
         if (isPostSection) {
-          badge.innerText = `${ruleAppliedText} • ${totalTeamBowls} Bowls/Team`;
+          badge.innerText = `${ruleAppliedText} \u2022 ${totalTeamBowls} Bowls/Team`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-300';
         } else if (isDoubleLifeWinningLoser) {
-          badge.innerText = `Double Life (Winners Final & Grand Final) • ${ruleAppliedText} (${teams.length} Teams)`;
+          badge.innerText = `Double Life (Winners Final & Grand Final) \u2022 ${ruleAppliedText} (${teams.length} Teams)`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
         } else if (isDoubleLifePlate) {
-          badge.innerText = `Double Life (Losers to Plate) • ${ruleAppliedText} (${teams.length} Teams)`;
+          badge.innerText = `Double Life (Losers to Plate) \u2022 ${ruleAppliedText} (${teams.length} Teams)`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-purple-100 text-purple-800 border border-purple-300';
         } else {
-          badge.innerText = `Single Life Elimination • ${ruleAppliedText} (${teams.length} Teams)`;
+          badge.innerText = `Single Life Elimination \u2022 ${ruleAppliedText} (${teams.length} Teams)`;
           badge.className = 'text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300';
         }
       }
@@ -6454,7 +6240,7 @@
             <div class="space-y-2">
               <div class="text-xs font-extrabold uppercase tracking-wider text-slate-700 flex items-center space-x-1.5">
                 <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
-                <span>Winners Bracket (Life #1 — Winning Loser Returns to Final)</span>
+                <span>Winners Bracket (Life #1 &mdash; Winning Loser Returns to Final)</span>
               </div>
               <div class="inline-flex items-stretch space-x-2">
                 ${winnersColumnsHTML}
@@ -6464,7 +6250,7 @@
             <div class="pt-4 border-t border-purple-200/80 space-y-2">
               <div class="text-xs font-extrabold uppercase tracking-wider text-purple-800 flex items-center space-x-1.5">
                 <span class="w-2 h-2 rounded-full bg-purple-600"></span>
-                <span>Elimination Bracket (Life #2 — Loser of Winners Final Enters Life #2 Final)</span>
+                <span>Elimination Bracket (Life #2 &mdash; Loser of Winners Final Enters Life #2 Final)</span>
               </div>
               <div class="inline-flex items-stretch space-x-2">
                 ${losersColumnsHTML}
@@ -6483,7 +6269,7 @@
       if (isDoubleLifePlate) {
         const mainTreeHTML = buildSingleEliminationTreeHTML('Main Knockout Bracket (Life #1)', totalRounds, false);
         const plateRounds = Math.max(1, totalRounds - 1);
-        const plateTreeHTML = buildSingleEliminationTreeHTML('Plate Bracket (Life #2 — Round 1 Losers)', plateRounds, true);
+        const plateTreeHTML = buildSingleEliminationTreeHTML('Plate Bracket (Life #2 \u2014 Round 1 Losers)', plateRounds, true);
 
         container.innerHTML = `
           <div class="space-y-8 min-w-max pr-4">
@@ -6577,80 +6363,26 @@
       }
 
       if (tFormat === 'roundRobin') {
-        if (roundsSelect) {
-          roundsSelect.disabled = false;
-          roundsSelect.className = enabledClass;
-        }
-        if (matchPointsSelect) {
-          matchPointsSelect.disabled = false;
-          matchPointsSelect.className = enabledClass;
-        }
-        if (lifeSystemSelect) {
-          lifeSystemSelect.disabled = true;
-          lifeSystemSelect.className = disabledClass;
-        }
-        if (sectionSizeSelect) {
-          sectionSizeSelect.disabled = true;
-          sectionSizeSelect.className = disabledClass;
-        }
-        if (sectionQualSelect) {
-          sectionQualSelect.disabled = true;
-          sectionQualSelect.className = disabledClass;
-        }
-        if (transitionSelect) {
-          transitionSelect.disabled = true;
-          transitionSelect.className = disabledClass;
-        }
+        if (roundsSelect) { roundsSelect.disabled = false; roundsSelect.className = enabledClass; }
+        if (matchPointsSelect) { matchPointsSelect.disabled = false; matchPointsSelect.className = enabledClass; }
+        if (lifeSystemSelect) { lifeSystemSelect.disabled = true; lifeSystemSelect.className = disabledClass; }
+        if (sectionSizeSelect) { sectionSizeSelect.disabled = true; sectionSizeSelect.className = disabledClass; }
+        if (sectionQualSelect) { sectionQualSelect.disabled = true; sectionQualSelect.className = disabledClass; }
+        if (transitionSelect) { transitionSelect.disabled = true; transitionSelect.className = disabledClass; }
       } else if (tFormat === 'knockout') {
-        if (roundsSelect) {
-          roundsSelect.disabled = true;
-          roundsSelect.className = disabledClass;
-        }
-        if (matchPointsSelect) {
-          matchPointsSelect.disabled = true;
-          matchPointsSelect.className = disabledClass;
-        }
-        if (lifeSystemSelect) {
-          lifeSystemSelect.disabled = false;
-          lifeSystemSelect.className = enabledClass;
-        }
-        if (sectionSizeSelect) {
-          sectionSizeSelect.disabled = true;
-          sectionSizeSelect.className = disabledClass;
-        }
-        if (sectionQualSelect) {
-          sectionQualSelect.disabled = true;
-          sectionQualSelect.className = disabledClass;
-        }
-        if (transitionSelect) {
-          transitionSelect.disabled = true;
-          transitionSelect.className = disabledClass;
-        }
+        if (roundsSelect) { roundsSelect.disabled = true; roundsSelect.className = disabledClass; }
+        if (matchPointsSelect) { matchPointsSelect.disabled = true; matchPointsSelect.className = disabledClass; }
+        if (lifeSystemSelect) { lifeSystemSelect.disabled = false; lifeSystemSelect.className = enabledClass; }
+        if (sectionSizeSelect) { sectionSizeSelect.disabled = true; sectionSizeSelect.className = disabledClass; }
+        if (sectionQualSelect) { sectionQualSelect.disabled = true; sectionQualSelect.className = disabledClass; }
+        if (transitionSelect) { transitionSelect.disabled = true; transitionSelect.className = disabledClass; }
       } else if (tFormat === 'sectionKnockout') {
-        if (roundsSelect) {
-          roundsSelect.disabled = true;
-          roundsSelect.className = disabledClass;
-        }
-        if (matchPointsSelect) {
-          matchPointsSelect.disabled = false;
-          matchPointsSelect.className = enabledClass;
-        }
-        if (lifeSystemSelect) {
-          lifeSystemSelect.disabled = false;
-          lifeSystemSelect.className = enabledClass;
-        }
-        if (sectionSizeSelect) {
-          sectionSizeSelect.disabled = false;
-          sectionSizeSelect.className = enabledClass;
-        }
-        if (sectionQualSelect) {
-          sectionQualSelect.disabled = false;
-          sectionQualSelect.className = enabledClass;
-        }
-        if (transitionSelect) {
-          transitionSelect.disabled = false;
-          transitionSelect.className = enabledClass;
-        }
+        if (roundsSelect) { roundsSelect.disabled = true; roundsSelect.className = disabledClass; }
+        if (matchPointsSelect) { matchPointsSelect.disabled = false; matchPointsSelect.className = enabledClass; }
+        if (lifeSystemSelect) { lifeSystemSelect.disabled = false; lifeSystemSelect.className = enabledClass; }
+        if (sectionSizeSelect) { sectionSizeSelect.disabled = false; sectionSizeSelect.className = enabledClass; }
+        if (sectionQualSelect) { sectionQualSelect.disabled = false; sectionQualSelect.className = enabledClass; }
+        if (transitionSelect) { transitionSelect.disabled = false; transitionSelect.className = enabledClass; }
       }
     }
 
@@ -6747,13 +6479,9 @@
           effectiveMode = 'tabs';
         }
       } else if (isKnockout) {
-        if (effectiveMode === 'tabs') {
-          effectiveMode = 'bracket';
-        }
+        if (effectiveMode === 'tabs') effectiveMode = 'bracket';
       } else if (isSectionKnockout) {
-        if (effectiveMode === 'tabs') {
-          effectiveMode = 'sectionPlay';
-        }
+        if (effectiveMode === 'tabs') effectiveMode = 'sectionPlay';
       }
 
       state.viewMode = effectiveMode;
@@ -6856,9 +6584,7 @@
       isCurrentDrawUnresolved = !ruleEval.ok;
 
       const selectEl = document.getElementById('formatSelect');
-      if (selectEl) {
-        selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
-      }
+      if (selectEl) selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
 
       const spec = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
       const badgeEl = document.getElementById('bestFitBadge');
@@ -6867,7 +6593,7 @@
       if (badgeEl && textEl) {
         if (state.isBestFitActive && !isCurrentDrawUnresolved) {
           badgeEl.classList.remove('hidden');
-          textEl.innerText = `${spec.name} • ${spec.targetTeamSize * spec.bowlsPerPlayer} Team Bowls`;
+          textEl.innerText = `${spec.name} \u2022 ${spec.targetTeamSize * spec.bowlsPerPlayer} Team Bowls`;
         } else {
           badgeEl.classList.add('hidden');
         }
@@ -6887,7 +6613,12 @@
         checkSectionPlayTieBreakWarning();
       }
 
-      syncTournamentRuleWarningModal(ruleEval.warningText);
+      const finalWarningText = ruleEval.warningText || (
+        (state.selectedTournamentFormat === 'roundRobin' && roundRobinRinkOverflowWarningActive)
+          ? 'There are more teams in each round than there are available rinks, Byes have been added to each team to resolve this. Or select a larger team format.'
+          : ''
+      );
+      syncTournamentRuleWarningModal(finalWarningText);
     }
 
     window.addEventListener('DOMContentLoaded', () => {
@@ -6895,9 +6626,7 @@
       if (!loaded) {
         state.tournamentName = getDefaultTournamentName();
         const titleInput = document.getElementById('tournamentNameInput');
-        if (titleInput) {
-          titleInput.value = state.tournamentName;
-        }
+        if (titleInput) titleInput.value = state.tournamentName;
         saveAppStateToLocalStorage();
       }
       renderPriorityGreensTable();
