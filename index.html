@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v167
+              v168
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -723,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 167 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 168 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -771,6 +771,26 @@
     </div>
   </div>
 
+  <!-- Rule / Tournament Resolution Warning Alert Modal -->
+  <div id="tournamentRuleWarningModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-2xl border border-rose-200 shadow-2xl max-w-md w-full p-5 space-y-4 animate-in fade-in zoom-in duration-150">
+      <div class="flex items-start space-x-3">
+        <div class="w-10 h-10 rounded-xl bg-rose-100 border border-rose-200 flex items-center justify-center text-rose-600 flex-shrink-0">
+          <i class="ph-bold ph-warning text-xl"></i>
+        </div>
+        <div class="flex-1">
+          <h3 class="text-base font-extrabold text-rose-700 uppercase tracking-wide">WARNING</h3>
+          <p id="tournamentRuleWarningMessage" class="text-xs font-semibold text-slate-800 mt-2 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex justify-end pt-2 border-t border-slate-100">
+        <button type="button" onclick="dismissTournamentRuleWarningModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition">
+          Dismiss
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Tie Break End Warning Alert Modal -->
   <div id="tieBreakEndModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl border border-orange-200 shadow-2xl max-w-md w-full p-5 space-y-4 animate-in fade-in zoom-in duration-150">
@@ -794,7 +814,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v167';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v168';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -858,7 +878,6 @@
       allKeys.forEach(k => {
         if (!unique.includes(k)) unique.push(k);
       });
-      // Game Points is locked as #1 top priority
       const withoutGamePoints = unique.filter(k => k !== 'game_points');
       return ['game_points', ...withoutGamePoints];
     }
@@ -869,7 +888,6 @@
     }
 
     function moveTieBreakPriorityItem(index, delta) {
-      // Index 0 (Game Points) is locked as top priority; items at index >= 1 can move within 1..length-1
       if (index <= 0) return;
       const order = [...getActiveTieBreakOrder()];
       const targetIndex = index + delta;
@@ -999,6 +1017,661 @@
     let activeTieBreakSignature = '';
     let tieBreakCheckTimer = null;
 
+    // Track tournament format / rule resolution warning & unresolved draw state
+    let activeRuleWarningText = '';
+    let lastDismissedRuleWarningSignature = '';
+    let currentDrawResolution = null;
+    let isCurrentDrawUnresolved = false;
+
+    const BEST_FIT_FORMAT_CANDIDATES = [
+      { key: 'fours', spec: FORMAT_SPECS.fours, priorityRank: 1 },
+      { key: 'threeBowlTriples', spec: FORMAT_SPECS.threeBowlTriples, priorityRank: 2 },
+      { key: 'twoBowlTriples', spec: FORMAT_SPECS.twoBowlTriples, priorityRank: 3 },
+      { key: 'twoBowlPairs', spec: FORMAT_SPECS.twoBowlPairs, priorityRank: 4 },
+      { key: 'singles', spec: FORMAT_SPECS.singles, priorityRank: 5 }
+    ];
+
+    function getMinimumActiveTeamsRequired() {
+      const tFormat = state.selectedTournamentFormat || 'roundRobin';
+      const lifeSys = state.selectedLifeSystem || 'singleLife';
+
+      if (tFormat === 'roundRobin') {
+        return 2;
+      }
+      if (tFormat === 'knockout') {
+        return (lifeSys === 'singleLife') ? 2 : 4;
+      }
+      if (tFormat === 'sectionKnockout') {
+        return (lifeSys === 'singleLife') ? 4 : 6;
+      }
+      return 2;
+    }
+
+    function showTournamentRuleWarningModal(message) {
+      activeRuleWarningText = message || '';
+      const modal = document.getElementById('tournamentRuleWarningModal');
+      const msgEl = document.getElementById('tournamentRuleWarningMessage');
+      if (!modal || !msgEl) return;
+      msgEl.innerText = activeRuleWarningText;
+      modal.classList.remove('hidden');
+    }
+
+    function dismissTournamentRuleWarningModal() {
+      const modal = document.getElementById('tournamentRuleWarningModal');
+      if (modal) modal.classList.add('hidden');
+      const currentSig = getCurrentRuleWarningSignature();
+      if (currentSig) {
+        lastDismissedRuleWarningSignature = currentSig;
+      }
+      renderUnresolvedDrawState();
+    }
+
+    function getCurrentRuleWarningSignature() {
+      return [
+        activeRuleWarningText,
+        state.totalBowlers,
+        state.selectedFormat,
+        state.isBestFitActive ? '1' : '0',
+        state.selectedTournamentFormat,
+        state.selectedLifeSystem,
+        state.balancingMode,
+        state.selectedSectionSize,
+        state.selectedSectionQualifying
+      ].join('|');
+    }
+
+    function syncTournamentRuleWarningModal(warningText) {
+      activeRuleWarningText = warningText || '';
+      const modal = document.getElementById('tournamentRuleWarningModal');
+      const msgEl = document.getElementById('tournamentRuleWarningMessage');
+      if (!modal || !msgEl) return;
+
+      if (!activeRuleWarningText) {
+        lastDismissedRuleWarningSignature = '';
+        modal.classList.add('hidden');
+        return;
+      }
+
+      msgEl.innerText = activeRuleWarningText;
+      const currentSig = getCurrentRuleWarningSignature();
+      if (currentSig === lastDismissedRuleWarningSignature) {
+        modal.classList.add('hidden');
+        return;
+      }
+      modal.classList.remove('hidden');
+    }
+
+    function renderUnresolvedDrawState() {
+      const containers = [
+        'matchCardsContainer',
+        'sectionPlayScorecardsContainer',
+        'modeScorecardsContent',
+        'sectionPlayContent',
+        'bracketTreeContent',
+        'tieBreakResultsContainer'
+      ];
+      containers.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerHTML = '';
+        }
+      });
+      const matrixBody = document.getElementById('matrixTableBody');
+      if (matrixBody) {
+        matrixBody.innerHTML = '';
+      }
+      const topBar = document.getElementById('bracketTopScrollbar');
+      if (topBar) {
+        topBar.classList.add('hidden');
+      }
+    }
+
+    function isTeamBowlAndBowlerValid(formatKey, playerCount) {
+      const spec = FORMAT_SPECS[formatKey];
+      if (!spec) return false;
+      if (!Number.isInteger(playerCount) || playerCount < 1) return false;
+
+      if (playerCount > 4) return false;
+
+      if (formatKey === 'singles' && playerCount !== 1) return false;
+      if (formatKey === 'fours' && playerCount > 4) return false;
+
+      const totalTeamBowls = spec.targetTeamSize * spec.bowlsPerPlayer;
+      const dist = calculateEqualTeamBowlDistribution(spec.targetTeamSize, spec.bowlsPerPlayer, playerCount);
+      if (dist.totalTeamBowls !== totalTeamBowls) return false;
+      if (dist.perPlayerBowls.some(bowls => bowls > 4)) return false;
+
+      return true;
+    }
+
+    function solveTeamRosterForFormatAndMode(formatKey, totalBowlers, balancingMode, tournamentFormat) {
+      const spec = FORMAT_SPECS[formatKey];
+      if (!spec || !Number.isInteger(totalBowlers) || totalBowlers < 2) {
+        return null;
+      }
+
+      const targetSize = spec.targetTeamSize;
+      const bowlsPerPlayer = spec.bowlsPerPlayer;
+      const totalTeamBowls = targetSize * bowlsPerPlayer;
+      const minActiveTeams = getMinimumActiveTeamsRequired();
+      const isRoundRobin = (tournamentFormat === 'roundRobin');
+      const isSectionKnockout = (tournamentFormat === 'sectionKnockout');
+      const effectiveMode = isSectionKnockout ? 'byes' : balancingMode;
+
+      if (!isTeamBowlAndBowlerValid(formatKey, targetSize)) {
+        return null;
+      }
+
+      const candidates = [];
+
+      function evaluateCandidate(activeCounts, byeTeamsCount, strategyLabel, usesByes, changesCount, maxSingleTeamChange) {
+        const activeCount = activeCounts.length;
+        if (activeCount < minActiveTeams) return;
+
+        const sumBowlers = activeCounts.reduce((acc, c) => acc + c, 0);
+        if (sumBowlers !== totalBowlers) return;
+
+        for (const c of activeCounts) {
+          if (!isTeamBowlAndBowlerValid(formatKey, c)) return;
+        }
+
+        const totalSlots = activeCount + byeTeamsCount;
+        const evenTeamPenalty = (totalSlots % 2 === 0 ? 0 : 1);
+
+        const maxDelta = activeCounts.reduce((mx, c) => Math.max(mx, Math.abs(c - targetSize)), 0);
+        const totalDelta = activeCounts.reduce((sm, c) => sm + Math.abs(c - targetSize), 0);
+        const teamsChangedCount = activeCounts.filter(c => c !== targetSize).length;
+
+        if (maxDelta > 1) return;
+
+        const teams = activeCounts.map((count, idx) => {
+          const dist = calculateEqualTeamBowlDistribution(targetSize, bowlsPerPlayer, count);
+          const diff = count - targetSize;
+          const deltaTag = diff === 0 ? '' : (diff > 0 ? `+${diff}` : `${diff}`);
+          return {
+            label: getTeamLabel(idx),
+            playerCount: count,
+            deltaTag,
+            bowlDist: dist,
+            isBye: false
+          };
+        });
+
+        for (let b = 0; b < byeTeamsCount; b++) {
+          teams.push({
+            label: byeTeamsCount === 1 ? 'BYE' : `BYE_${b + 1}`,
+            playerCount: 0,
+            bowls: 0,
+            deltaTag: '',
+            bowlDist: { totalTeamBowls: 0, perPlayerBowls: [] },
+            isBye: true
+          });
+        }
+
+        candidates.push({
+          formatKey,
+          teams,
+          activeTeams: teams.filter(t => !t.isBye),
+          byeTeamsCount,
+          usesByes,
+          evenTeamPenalty,
+          teamsChangedCount,
+          totalDelta,
+          maxDelta,
+          changesCount: changesCount !== undefined ? changesCount : totalDelta,
+          strategyLabel
+        });
+      }
+
+      const minQByCap = Math.ceil(totalBowlers / 4);
+      const minQByBowls = Math.ceil((totalBowlers * 4) / Math.max(1, totalTeamBowls));
+      const minQ = Math.max(minActiveTeams, minQByCap, minQByBowls, 2);
+      const maxQ = Math.min(160, totalBowlers);
+
+      // Dedicated Round Robin + Optimize Team Numbers solver using the remainder of
+      // totalBowlers / targetSize to form an even total team count under the strict rules:
+      // 1) Each team's size is within [targetSize - 1, targetSize + 1] and passes bowl/bowler caps.
+      // 2) No more than 80% of all active teams are altered from targetSize.
+      // 3) Remainder and bowlers from other teams can adjust active team count (including
+      //    forming 1 or more extra teams or trimming teams) to create an even total team count
+      //    (or a Bye as penultimate option).
+      if (isRoundRobin && effectiveMode === 'optimizeTeamNumbers' && targetSize >= 2 && targetSize <= 4) {
+        const fullTeamsCount = Math.floor(totalBowlers / targetSize);
+        const rem = totalBowlers % targetSize;
+
+        function recordRoundRobinOptimizeCandidate(activeCounts, byeCount, tier, strategyLabel, changesCount) {
+          const activeCount = activeCounts.length;
+          if (activeCount < minActiveTeams) return;
+          if (activeCounts.reduce((acc, c) => acc + c, 0) !== totalBowlers) return;
+          for (const c of activeCounts) {
+            if (Math.abs(c - targetSize) > 1 || !isTeamBowlAndBowlerValid(formatKey, c)) return;
+          }
+          const alteredTeamsCount = activeCounts.filter(c => c !== targetSize).length;
+          // No more than 80% of all active teams can be altered from targetSize
+          if (alteredTeamsCount > Math.floor(activeCount * 0.8)) return;
+          const totalTeamsCount = activeCount + byeCount;
+          if (totalTeamsCount % 2 !== 0) return;
+
+          evaluateCandidate(
+            activeCounts,
+            byeCount,
+            strategyLabel,
+            byeCount > 0,
+            changesCount !== undefined ? changesCount : alteredTeamsCount + byeCount,
+            1
+          );
+          if (candidates.length > 0) {
+            candidates[candidates.length - 1].rrOptimizeTier = tier;
+          }
+        }
+
+        function generateEvenActiveTeamCountsWithRem(targetActiveCount) {
+          if (targetActiveCount < minActiveTeams || targetActiveCount % 2 !== 0) return null;
+          const minPossibleBowlers = targetActiveCount * Math.max(1, targetSize - 1);
+          const maxPossibleBowlers = targetActiveCount * Math.min(4, targetSize + 1);
+          if (totalBowlers < minPossibleBowlers || totalBowlers > maxPossibleBowlers) return null;
+
+          // Start with `targetActiveCount` teams of size `targetSize` (or clamped to [minTeamSize, maxTeamSize])
+          const minTeamSize = Math.max(1, targetSize - 1);
+          const maxTeamSize = Math.min(4, targetSize + 1);
+          const counts = Array.from({ length: targetActiveCount }, () =>
+            Math.max(minTeamSize, Math.min(maxTeamSize, targetSize))
+          );
+
+          let currentSum = counts.reduce((acc, c) => acc + c, 0);
+          let idx = 0;
+          while (currentSum < totalBowlers && idx < counts.length * 4) {
+            const slot = idx % counts.length;
+            if (counts[slot] < maxTeamSize && isTeamBowlAndBowlerValid(formatKey, counts[slot] + 1)) {
+              counts[slot] += 1;
+              currentSum += 1;
+            }
+            idx += 1;
+          }
+
+          idx = 0;
+          while (currentSum > totalBowlers && idx < counts.length * 4) {
+            const slot = idx % counts.length;
+            if (counts[slot] > minTeamSize && isTeamBowlAndBowlerValid(formatKey, counts[slot] - 1)) {
+              counts[slot] -= 1;
+              currentSum -= 1;
+            }
+            idx += 1;
+          }
+
+          if (currentSum !== totalBowlers) return null;
+          return counts;
+        }
+
+        // Consider even active team counts near `fullTeamsCount` (and `fullTeamsCount + 1`)
+        // using remainder and bowlers from other teams to create an even total team count.
+        const candidateEvenActiveCounts = [];
+        for (let k = Math.max(minActiveTeams, fullTeamsCount - 2); k <= fullTeamsCount + 3; k++) {
+          if (k % 2 === 0) {
+            candidateEvenActiveCounts.push(k);
+          }
+        }
+
+        candidateEvenActiveCounts.forEach((evenActiveCount) => {
+          const builtCounts = generateEvenActiveTeamCountsWithRem(evenActiveCount);
+          if (builtCounts) {
+            const alteredCount = builtCounts.filter(c => c !== targetSize).length;
+            const label = evenActiveCount > fullTeamsCount
+              ? 'Remainder + Borrowed Bowlers Form Extra Even Teams'
+              : (evenActiveCount < fullTeamsCount
+                ? 'Remainder Distributed to Form Even Teams'
+                : 'Even Active Teams (Round Robin)');
+            recordRoundRobinOptimizeCandidate(builtCounts, 0, 1, label, alteredCount);
+          }
+        });
+
+        if (rem === 0) {
+          if (fullTeamsCount >= minActiveTeams) {
+            if (fullTeamsCount % 2 === 0) {
+              recordRoundRobinOptimizeCandidate(
+                Array.from({ length: fullTeamsCount }, () => targetSize),
+                0,
+                1,
+                'Exact Even Teams (Round Robin)',
+                0
+              );
+            } else {
+              // Odd number of exact teams: penultimate option adds 1 Bye to reach an even total team count
+              recordRoundRobinOptimizeCandidate(
+                Array.from({ length: fullTeamsCount }, () => targetSize),
+                1,
+                2,
+                'Exact Teams + 1 Bye (Even Total)',
+                1
+              );
+            }
+          }
+        } else {
+          // Case A: Distribute remainder (+1 each) across `rem` existing teams
+          // (reduces active team count from fullTeamsCount + 1 to fullTeamsCount)
+          if (fullTeamsCount >= minActiveTeams && rem <= Math.floor(fullTeamsCount * 0.8)) {
+            const countsDist = Array.from({ length: fullTeamsCount }, (_, idx) =>
+              idx < rem ? targetSize + 1 : targetSize
+            );
+            if (fullTeamsCount % 2 === 0) {
+              recordRoundRobinOptimizeCandidate(
+                countsDist,
+                0,
+                1,
+                'Remainder Distributed Across Teams (Even Total)',
+                rem
+              );
+            } else {
+              recordRoundRobinOptimizeCandidate(
+                countsDist,
+                1,
+                2,
+                'Remainder Distributed + 1 Bye (Even Total)',
+                rem + 1
+              );
+            }
+          }
+
+          // Case B: Remainder forms a team of size `rem`, and `needAdd` bowlers are taken
+          // from other teams (`targetSize - 1`) to bring that remainder team up to `targetSize`
+          // (total active teams = fullTeamsCount + 1)
+          const rawActiveWithRemTeam = fullTeamsCount + 1;
+          const needAdd = targetSize - rem;
+          if (
+            rawActiveWithRemTeam >= minActiveTeams &&
+            needAdd >= 1 &&
+            needAdd <= fullTeamsCount &&
+            isTeamBowlAndBowlerValid(formatKey, rem) &&
+            isTeamBowlAndBowlerValid(formatKey, targetSize - 1) &&
+            isTeamBowlAndBowlerValid(formatKey, targetSize)
+          ) {
+            const countsAddedToRem = [];
+            for (let i = 0; i < fullTeamsCount; i++) {
+              countsAddedToRem.push(i < needAdd ? targetSize - 1 : targetSize);
+            }
+            countsAddedToRem.push(targetSize);
+            const alteredCount = needAdd;
+            if (alteredCount <= Math.floor(rawActiveWithRemTeam * 0.8)) {
+              if (rawActiveWithRemTeam % 2 === 0) {
+                recordRoundRobinOptimizeCandidate(
+                  countsAddedToRem,
+                  0,
+                  1,
+                  'Bowlers Added to Remainder Team (Even Total)',
+                  alteredCount
+                );
+              } else {
+                recordRoundRobinOptimizeCandidate(
+                  countsAddedToRem,
+                  1,
+                  2,
+                  'Bowlers Added to Remainder + 1 Bye (Even Total)',
+                  alteredCount + 1
+                );
+              }
+            }
+          }
+
+          // Case C: Remainder stays as its own team of size `rem` (when `rem` is valid within ±1)
+          if (
+            rawActiveWithRemTeam >= minActiveTeams &&
+            Math.abs(rem - targetSize) <= 1 &&
+            isTeamBowlAndBowlerValid(formatKey, rem)
+          ) {
+            const countsWithPartial = Array.from({ length: fullTeamsCount }, () => targetSize).concat([rem]);
+            if (1 <= Math.floor(rawActiveWithRemTeam * 0.8)) {
+              if (rawActiveWithRemTeam % 2 === 0) {
+                recordRoundRobinOptimizeCandidate(
+                  countsWithPartial,
+                  0,
+                  1,
+                  'Remainder Team Kept (Even Total)',
+                  1
+                );
+              } else {
+                recordRoundRobinOptimizeCandidate(
+                  countsWithPartial,
+                  1,
+                  2,
+                  'Remainder Team + 1 Bye (Even Total)',
+                  2
+                );
+              }
+            }
+          }
+        }
+
+        if (candidates.length === 0) {
+          return null;
+        }
+
+        candidates.sort((a, b) => {
+          if (a.rrOptimizeTier !== b.rrOptimizeTier) return a.rrOptimizeTier - b.rrOptimizeTier;
+          if (a.changesCount !== b.changesCount) return a.changesCount - b.changesCount;
+          if (a.byeTeamsCount !== b.byeTeamsCount) return a.byeTeamsCount - b.byeTeamsCount;
+          if (a.totalDelta !== b.totalDelta) return a.totalDelta - b.totalDelta;
+          return a.teams.length - b.teams.length;
+        });
+
+        return candidates[0];
+      }
+
+      for (let q = minQ; q <= maxQ; q++) {
+        const base = Math.floor(totalBowlers / q);
+        const rem = totalBowlers % q;
+
+        const evenCounts = [];
+        let validEven = true;
+        for (let i = 0; i < q; i++) {
+          const c = base + (i < rem ? 1 : 0);
+          if (Math.abs(c - targetSize) > 1 || !isTeamBowlAndBowlerValid(formatKey, c)) {
+            validEven = false;
+            break;
+          }
+          evenCounts.push(c);
+        }
+
+        if (validEven) {
+          const evenChanges = evenCounts.filter(c => c !== targetSize).length;
+          if (!isRoundRobin) {
+            evaluateCandidate(evenCounts, 0, 'Even Active Teams (No Bye)', false, evenChanges, 1);
+            if (evenCounts.length % 2 !== 0) {
+              evaluateCandidate(evenCounts, 1, 'Even Active Teams + 1 Bye', true, evenChanges + 1, 1);
+            }
+          } else {
+            if (evenCounts.length % 2 === 0) {
+              evaluateCandidate(evenCounts, 0, 'Even Team Count (Round Robin)', false, evenChanges, 1);
+            } else {
+              evaluateCandidate(evenCounts, 1, 'Even Team Count via Bye (Round Robin)', true, evenChanges + 1, 1);
+            }
+          }
+        }
+
+        if (rem > 0 && targetSize >= 2 && targetSize <= 4) {
+          const fullTeamsCount = Math.floor(totalBowlers / targetSize);
+          if (fullTeamsCount >= 1) {
+            if (rem >= 1 && Math.abs(rem - targetSize) <= 1 && isTeamBowlAndBowlerValid(formatKey, rem)) {
+              const countsWithPartial = Array.from({ length: fullTeamsCount }, () => targetSize).concat([rem]);
+              if (countsWithPartial.length >= minActiveTeams) {
+                const byeNeeded = (!isRoundRobin && countsWithPartial.length % 2 !== 0) ? 1 : 0;
+                if (!isRoundRobin || countsWithPartial.length % 2 === 0 || byeNeeded === 1) {
+                  evaluateCandidate(countsWithPartial, byeNeeded, 'Exact Teams + Remainder Team', byeNeeded > 0, 1 + byeNeeded, 1);
+                }
+                if (isRoundRobin && countsWithPartial.length % 2 !== 0) {
+                  evaluateCandidate(countsWithPartial, 1, 'Exact Teams + Remainder Team + Bye', true, 2, 1);
+                }
+              }
+            }
+
+            if (fullTeamsCount >= rem && isTeamBowlAndBowlerValid(formatKey, targetSize - 1) && Math.abs((targetSize - 1) - targetSize) <= 1) {
+              const countsTrimmed = [];
+              for (let i = 0; i < fullTeamsCount; i++) {
+                countsTrimmed.push(i < rem ? (targetSize - 1) : targetSize);
+              }
+              if (countsTrimmed.length >= minActiveTeams) {
+                const byeNeeded = (!isRoundRobin && countsTrimmed.length % 2 !== 0) ? 1 : 0;
+                if (!isRoundRobin || countsTrimmed.length % 2 === 0 || byeNeeded === 1) {
+                  evaluateCandidate(countsTrimmed, byeNeeded, 'Trimmed Teams (-1 Bowler)', byeNeeded > 0, rem + byeNeeded, 1);
+                }
+                if (isRoundRobin && countsTrimmed.length % 2 !== 0) {
+                  evaluateCandidate(countsTrimmed, 1, 'Trimmed Teams (-1 Bowler) + Bye', true, rem + 1, 1);
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (candidates.length === 0) {
+        return null;
+      }
+
+      candidates.sort((a, b) => {
+        if (effectiveMode === 'byes') {
+          if (isRoundRobin) {
+            if (a.evenTeamPenalty !== b.evenTeamPenalty) return a.evenTeamPenalty - b.evenTeamPenalty;
+            if (a.changesCount !== b.changesCount) return a.changesCount - b.changesCount;
+            if (a.byeTeamsCount !== b.byeTeamsCount) return a.byeTeamsCount - b.byeTeamsCount;
+          } else {
+            if (a.changesCount !== b.changesCount) return a.changesCount - b.changesCount;
+            const aUnevenWithBye = (a.teams.length % 2 !== 0 && a.byeTeamsCount === 1) ? 0 : 1;
+            const bUnevenWithBye = (b.teams.length % 2 !== 0 && b.byeTeamsCount === 1) ? 0 : 1;
+            if (aUnevenWithBye !== bUnevenWithBye) return aUnevenWithBye - bUnevenWithBye;
+            if (a.byeTeamsCount !== b.byeTeamsCount) return a.byeTeamsCount - b.byeTeamsCount;
+          }
+        } else {
+          if (isRoundRobin) {
+            if (a.evenTeamPenalty !== b.evenTeamPenalty) return a.evenTeamPenalty - b.evenTeamPenalty;
+          } else {
+            const aUnevenWithBye = (a.teams.length % 2 !== 0 && a.byeTeamsCount === 1) ? 0 : 1;
+            const bUnevenWithBye = (b.teams.length % 2 !== 0 && b.byeTeamsCount === 1) ? 0 : 1;
+            if (aUnevenWithBye !== bUnevenWithBye) return aUnevenWithBye - bUnevenWithBye;
+          }
+          if (a.byeTeamsCount !== b.byeTeamsCount) return a.byeTeamsCount - b.byeTeamsCount;
+          if (a.changesCount !== b.changesCount) return a.changesCount - b.changesCount;
+        }
+
+        if (a.totalDelta !== b.totalDelta) return a.totalDelta - b.totalDelta;
+        return a.teams.length - b.teams.length;
+      });
+
+      return candidates[0];
+    }
+
+    function canFormAnyValidTeamsForFormat(formatKey, totalBowlers) {
+      const spec = FORMAT_SPECS[formatKey];
+      if (!spec || !Number.isInteger(totalBowlers) || totalBowlers < 1) return false;
+      const minQ = Math.max(1, Math.ceil(totalBowlers / 4));
+      for (let q = minQ; q <= totalBowlers; q++) {
+        const base = Math.floor(totalBowlers / q);
+        const rem = totalBowlers % q;
+        let ok = true;
+        for (let i = 0; i < q; i++) {
+          const c = base + (i < rem ? 1 : 0);
+          if (!isTeamBowlAndBowlerValid(formatKey, c)) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) return true;
+      }
+      return false;
+    }
+
+    function resolveBestFitSelection() {
+      const totalBowlers = state.totalBowlers;
+      const tournamentFormat = state.selectedTournamentFormat || 'roundRobin';
+      const balancingMode = state.balancingMode || 'optimizeTeamNumbers';
+      const minActiveTeams = getMinimumActiveTeamsRequired();
+
+      const validSolutions = [];
+
+      for (const cand of BEST_FIT_FORMAT_CANDIDATES) {
+        const sol = solveTeamRosterForFormatAndMode(cand.key, totalBowlers, balancingMode, tournamentFormat);
+        if (sol && sol.activeTeams.length >= minActiveTeams) {
+          const byeBiasPenalty = (balancingMode === 'byes' && sol.usesByes) ? -0.5 : 0;
+          validSolutions.push({
+            ...cand,
+            solution: sol,
+            effectiveChangesScore: sol.changesCount + byeBiasPenalty
+          });
+        }
+      }
+
+      if (validSolutions.length === 0) {
+        return null;
+      }
+
+      validSolutions.sort((a, b) => {
+        if (a.effectiveChangesScore !== b.effectiveChangesScore) {
+          return a.effectiveChangesScore - b.effectiveChangesScore;
+        }
+        if (a.solution.changesCount !== b.solution.changesCount) {
+          return a.solution.changesCount - b.solution.changesCount;
+        }
+        if (b.spec.targetTeamSize !== a.spec.targetTeamSize) {
+          return b.spec.targetTeamSize - a.spec.targetTeamSize;
+        }
+        return a.priorityRank - b.priorityRank;
+      });
+
+      return validSolutions[0];
+    }
+
+    function evaluateTournamentSetupRules() {
+      const minActiveTeams = getMinimumActiveTeamsRequired();
+      const totalBowlers = state.totalBowlers;
+      const tournamentFormat = state.selectedTournamentFormat || 'roundRobin';
+      const balancingMode = state.balancingMode || 'optimizeTeamNumbers';
+
+      if (state.isBestFitActive) {
+        const best = resolveBestFitSelection();
+        if (!best) {
+          return {
+            ok: false,
+            warningText: 'Insufficient bowlers to create a tournament.',
+            resolvedFormatKey: state.selectedFormat,
+            solution: null
+          };
+        }
+        state.selectedFormat = best.key;
+        return {
+          ok: true,
+          warningText: '',
+          resolvedFormatKey: best.key,
+          solution: best.solution
+        };
+      }
+
+      const manualKey = state.selectedFormat || 'threeBowlTriples';
+      const manualSolution = solveTeamRosterForFormatAndMode(manualKey, totalBowlers, balancingMode, tournamentFormat);
+
+      if (manualSolution && manualSolution.activeTeams.length >= minActiveTeams) {
+        return {
+          ok: true,
+          warningText: '',
+          resolvedFormatKey: manualKey,
+          solution: manualSolution
+        };
+      }
+
+      if (!canFormAnyValidTeamsForFormat(manualKey, totalBowlers)) {
+        return {
+          ok: false,
+          warningText: 'The combination of Bowlers and the Match Format can not be successfully resolved. Try using the Best Fit option in the Match Format.',
+          resolvedFormatKey: manualKey,
+          solution: null
+        };
+      }
+
+      return {
+        ok: false,
+        warningText: 'Insufficient teams to create this type of  tournament.',
+        resolvedFormatKey: manualKey,
+        solution: null
+      };
+    }
+
     function getDefaultTournamentName() {
       const today = new Date();
       const dd = String(today.getDate()).padStart(2, '0');
@@ -1007,18 +1680,15 @@
       return `COMP ${dd}-${mm}-${yyyy}`;
     }
 
-    // Helper: Determine how many roster columns are needed for the current format
     function getRequiredRosterCols() {
       const spec = FORMAT_SPECS[state.selectedFormat];
       return spec ? spec.targetTeamSize : 4;
     }
 
-    // --- HYBRID PERSISTENCE ENGINE ---
-
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 167,
+          version: 168,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -1135,7 +1805,6 @@
       }
     }
 
-    // --- PRIORITY GREENS HANDLERS ---
     function renderPriorityGreensTable(restoreFocusTarget = null) {
       const tbody = document.getElementById('priorityGreensTableBody');
       if (!tbody) return;
@@ -1361,7 +2030,6 @@
       });
     }
 
-    // --- EVENT HANDLERS ---
     function printCurrentScheduleView() {
       window.print();
     }
@@ -1683,11 +2351,10 @@
       banner.classList.remove('hidden');
     }
 
-    // Export full state to a JSON file download
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 167,
+        version: 168,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
@@ -1832,7 +2499,6 @@
       updateUI();
     }
 
-    // --- ESTIMATED MATCH TIME CALCULATOR ---
     function formatDurationString(totalMinutes) {
       const hours = Math.floor(totalMinutes / 60);
       const mins = totalMinutes % 60;
@@ -2217,70 +2883,22 @@
     }
 
     function generateSchedule() {
-      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-      const targetSize = format.targetTeamSize;
-      const totalBowlers = state.totalBowlers;
-      const mode = state.balancingMode;
-      const totalRounds = state.selectedRounds;
-
-      let totalTeams;
-      const teamRosters = [];
-
-      if (mode === 'optimizeTeamNumbers') {
-        let candidateTeams = getNearestEvenTeamCount(totalBowlers, targetSize);
-        let isValid = false;
-        while (!isValid && candidateTeams >= 2) {
-          const baseCount = Math.floor(totalBowlers / candidateTeams);
-          const extraBowlers = totalBowlers % candidateTeams;
-
-          let capViolated = false;
-          for (let i = 0; i < candidateTeams; i++) {
-            const count = baseCount + (i < extraBowlers ? 1 : 0);
-            if (!isPlayerCountValidForCap(targetSize, format.bowlsPerPlayer, count)) {
-              capViolated = true;
-              break;
-            }
-          }
-
-          if (!capViolated) {
-            isValid = true;
-            totalTeams = candidateTeams;
-          } else {
-            candidateTeams -= 2;
-          }
-        }
-
-        if (!totalTeams || totalTeams < 2) totalTeams = 2;
-
-        const validBase = Math.floor(totalBowlers / totalTeams);
-        const validExtra = totalBowlers % totalTeams;
-
-        for (let i = 0; i < totalTeams; i++) {
-          const count = validBase + (i < validExtra ? 1 : 0);
-          const label = getTeamLabel(i);
-          const diff = count - targetSize;
-          const deltaTag = diff === 0 ? '' : (diff > 0 ? `+${diff}` : `${diff}`);
-          teamRosters.push({ label, playerCount: count, deltaTag });
-        }
-      } else {
-        totalTeams = Math.max(2, Math.ceil(totalBowlers / targetSize));
-        for (let i = 0; i < totalTeams; i++) {
-          let count = targetSize;
-          if (i === totalTeams - 1 && totalBowlers % targetSize !== 0) {
-            count = totalBowlers % targetSize;
-          }
-          const label = getTeamLabel(i);
-          teamRosters.push({ label, playerCount: count, deltaTag: '' });
-        }
+      if (isCurrentDrawUnresolved || !currentDrawResolution || !currentDrawResolution.solution) {
+        return [];
       }
 
-      const hasByeTeam = (mode === 'byes' && totalTeams % 2 !== 0);
-      const effectiveTeams = hasByeTeam ? totalTeams + 1 : totalTeams;
+      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
+      const targetSize = format.targetTeamSize;
+      const totalRounds = state.selectedRounds;
+      const resolvedTeams = currentDrawResolution.solution.teams;
 
-      const teamsList = [...teamRosters];
+      const activeTeams = resolvedTeams.filter(t => !t.isBye);
+      const hasByeTeam = resolvedTeams.some(t => t.isBye);
+      const teamsList = [...activeTeams];
       if (hasByeTeam) {
         teamsList.push({ label: 'BYE_DUMMY', playerCount: 0, deltaTag: '' });
       }
+      const effectiveTeams = teamsList.length;
 
       const teamRinkUsageHistory = {};
       const teamOpponentHistory = {};
@@ -2899,55 +3517,11 @@
       });
     }
 
-    // --- SECTION PLAY RENDER ENGINE ---
     function calculateSectionPlayTeams() {
-      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-      const targetSize = format.targetTeamSize;
-      const bowlsPerPlayer = format.bowlsPerPlayer;
-      const totalTeamBowls = targetSize * bowlsPerPlayer;
-      const totalBowlers = state.totalBowlers;
-
-      function buildValidTeams(teamCount) {
-        const q = Math.max(2, teamCount);
-        const basePlayers = Math.floor(totalBowlers / q);
-        const remainder = totalBowlers % q;
-
-        if (basePlayers <= 0 || Math.ceil(totalTeamBowls / basePlayers) > 4) {
-          return null;
-        }
-
-        const teams = [];
-        for (let i = 0; i < q; i++) {
-          const playerCount = basePlayers + (i < remainder ? 1 : 0);
-          const bowlDist = calculateEqualTeamBowlDistribution(targetSize, bowlsPerPlayer, playerCount);
-          const diff = playerCount - targetSize;
-          const deltaTag = diff === 0 ? '' : (diff > 0 ? `+${diff}` : `${diff}`);
-          teams.push({
-            label: getTeamLabel(i),
-            playerCount,
-            deltaTag,
-            bowlDist
-          });
-        }
-        return teams;
+      if (isCurrentDrawUnresolved || !currentDrawResolution || !currentDrawResolution.solution) {
+        return [];
       }
-
-      const rawRatio = totalBowlers / targetSize;
-      const candidate = Math.max(2, Math.round(rawRatio));
-
-      for (let offset = 0; offset <= 160; offset++) {
-        const candidates = offset === 0 ? [candidate] : [candidate + offset, candidate - offset];
-        for (const c of candidates) {
-          if (c >= 2) {
-            const validTeams = buildValidTeams(c);
-            if (validTeams) {
-              return validTeams;
-            }
-          }
-        }
-      }
-
-      return buildValidTeams(2) || [];
+      return currentDrawResolution.solution.activeTeams || [];
     }
 
     function calculateAdjustedSectionQualifyingSpots(totalTeamsCount, numSections, baseQualPerSection) {
@@ -3047,7 +3621,6 @@
         });
       });
 
-      // Base & larger-section-biased spots per section
       for (let s = 0; s < numSections; s++) {
         const entries = sectionEffectiveEntries[s] || [];
         const baseSpots = resolvedPerSectionSpots[s] || 0;
@@ -3373,7 +3946,6 @@
       }
     }
 
-    // --- SECTION PLAY SCORECARDS ENGINE ---
     function getAvailablePriorityRinkSlots() {
       const slots = [];
       priorityGreens.forEach((pGreen) => {
@@ -3869,7 +4441,6 @@
       attachScorecardKeyboardNav();
     }
 
-    // --- MODE SCORECARDS ENGINE ---
     function getBracketSeedingOrderForSize(size) {
       let rounds = Math.log2(size) - 1;
       let seeds = [1, 2];
@@ -4204,7 +4775,6 @@
         const sectionTeamCount = realTeams.length;
         let allResultsEntered = realTeams.length > 0;
 
-        // Track head-to-head outcomes between teams in this section
         const headToHeadResults = {};
         realTeams.forEach(t => {
           headToHeadResults[t.label] = {};
@@ -4312,7 +4882,6 @@
         });
       });
 
-      // Only use Tie Break Priority when all results are entered for all sections and teams are tied on WINS
       sectionsData.forEach((secData) => {
         secData.allSectionsResultsEntered = allSectionsResultsEntered;
         secData.rankedTeams.sort((a, b) => {
@@ -4341,7 +4910,6 @@
         return { applies: false, orderMap: null };
       }
 
-      // Every pair among all tied teams must have a recorded match result against each other
       for (let i = 0; i < tiedGroup.length; i++) {
         const labelA = tiedGroup[i].team.label;
         const h2hA = tiedGroup[i].headToHead || {};
@@ -4375,7 +4943,6 @@
         return { applies: false, orderMap: null };
       }
 
-      // For 3+ tied teams, check whether a single clear winner beat every other tied team
       const clearWinner = tiedGroup.find(candidate =>
         tiedGroup.every(other =>
           other.team.label === candidate.team.label ||
@@ -5419,81 +5986,16 @@
       `;
     }
 
-    // --- KNOCKOUT BRACKET RENDER ENGINE ---
     function calculateKnockoutTeamDistribution() {
-      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-      const targetSize = format.targetTeamSize;
-      const bowlsPerPlayer = format.bowlsPerPlayer;
-      const totalTeamBowls = targetSize * bowlsPerPlayer;
-      const totalBowlers = state.totalBowlers;
-      const mode = state.balancingMode;
-
-      function buildTeamsWithRule1C(teamCount) {
-        const q = Math.max(2, teamCount);
-        const basePlayers = Math.floor(totalBowlers / q);
-        const remainder = totalBowlers % q;
-
-        if (basePlayers <= 0 || Math.ceil(totalTeamBowls / basePlayers) > 4) {
-          return null;
-        }
-
-        const teams = [];
-        let adjustedTeamsCount = 0;
-
-        for (let i = 0; i < q; i++) {
-          const playerCount = basePlayers + (i < remainder ? 1 : 0);
-          if (playerCount !== targetSize) {
-            adjustedTeamsCount++;
-          }
-          const bowlDist = calculateEqualTeamBowlDistribution(targetSize, bowlsPerPlayer, playerCount);
-          const diff = playerCount - targetSize;
-          const deltaTag = diff === 0 ? '' : (diff > 0 ? `+${diff}` : `${diff}`);
-
-          teams.push({
-            label: getTeamLabel(i),
-            playerCount,
-            deltaTag,
-            bowlDist
-          });
-        }
-
-        return { teams, adjustedTeamsCount };
+      if (isCurrentDrawUnresolved || !currentDrawResolution || !currentDrawResolution.solution) {
+        return { teams: [], adjustedTeamsCount: 0, ruleUsed: 'Unresolved' };
       }
-
-      function applyRule1D() {
-        const rawRatio = totalBowlers / targetSize;
-        let candidate = Math.max(2, Math.round(rawRatio));
-
-        for (let offset = 0; offset <= 160; offset++) {
-          const candidates = offset === 0 ? [candidate] : [candidate + offset, candidate - offset];
-          for (const c of candidates) {
-            if (c >= 2) {
-              const res = buildTeamsWithRule1C(c);
-              if (res) {
-                return { ...res, ruleUsed: 'Rule 1D' };
-              }
-            }
-          }
-        }
-        return { teams: buildTeamsWithRule1C(2)?.teams || [], adjustedTeamsCount: 0, ruleUsed: 'Rule 1D' };
-      }
-
-      if (mode === 'byes') {
-        if (totalBowlers % targetSize === 0 && (totalBowlers / targetSize) >= 2) {
-          const exactQ = totalBowlers / targetSize;
-          const res = buildTeamsWithRule1C(exactQ);
-          if (res) {
-            return { ...res, ruleUsed: 'Rule 1B (Exact Fit)' };
-          }
-        }
-        return applyRule1D();
-      } else {
-        const res = buildTeamsWithRule1C(Math.max(2, Math.round(totalBowlers / targetSize)));
-        if (res && res.adjustedTeamsCount <= 2) {
-          return { ...res, ruleUsed: 'Rule 1C (Optimize)' };
-        }
-        return applyRule1D();
-      }
+      const sol = currentDrawResolution.solution;
+      return {
+        teams: sol.activeTeams || [],
+        adjustedTeamsCount: sol.teamsChangedCount || 0,
+        ruleUsed: sol.strategyLabel || 'Rule Equalized'
+      };
     }
 
     function syncBracketScroll(source) {
@@ -5590,7 +6092,6 @@
               return a.sectionLetter.localeCompare(b.sectionLetter);
             });
           } else if (state.selectedSectionBracketTransition === 'random' && qualifiers.length > 1) {
-            // Deterministic seeded shuffle based on qualifiers and tournament name so random draw stays stable across re-renders
             const seedSource = `${state.tournamentName || ''}|${qualifiers.map(q => q.label).sort().join(',')}`;
             let seed = 2166136261;
             for (let i = 0; i < seedSource.length; i++) {
@@ -5995,7 +6496,6 @@
       updateBracketTopScrollbarWidth();
     }
 
-    // --- WARNING MODAL CONTROLS ---
     function showSkipsMismatchModal() {
       const modal = document.getElementById('skipsMismatchModal');
       if (modal) modal.classList.remove('hidden');
@@ -6340,19 +6840,27 @@
       }
     }
 
-    // --- CENTRAL RENDER ENGINE ---
     function updateUI() {
       syncTournamentFormatControlsState();
       syncBalancingModeUI();
       checkBowlersSkipsMismatch();
       updateEstimatedMatchTime();
 
+      const ruleEval = evaluateTournamentSetupRules();
+      currentDrawResolution = ruleEval;
+      isCurrentDrawUnresolved = !ruleEval.ok;
+
+      const selectEl = document.getElementById('formatSelect');
+      if (selectEl) {
+        selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
+      }
+
       const spec = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
       const badgeEl = document.getElementById('bestFitBadge');
       const textEl = document.getElementById('bestFitText');
 
       if (badgeEl && textEl) {
-        if (state.isBestFitActive) {
+        if (state.isBestFitActive && !isCurrentDrawUnresolved) {
           badgeEl.classList.remove('hidden');
           textEl.innerText = `${spec.name} • ${spec.targetTeamSize * spec.bowlsPerPlayer} Team Bowls`;
         } else {
@@ -6368,10 +6876,15 @@
       renderSectionPlayScorecards();
       renderScheduleMatrix();
       syncTournamentFormatViewVisibility();
-      checkSectionPlayTieBreakWarning();
+      if (isCurrentDrawUnresolved) {
+        renderUnresolvedDrawState();
+      } else {
+        checkSectionPlayTieBreakWarning();
+      }
+
+      syncTournamentRuleWarningModal(ruleEval.warningText);
     }
 
-    // --- INITIALIZATION ---
     window.addEventListener('DOMContentLoaded', () => {
       const loaded = loadAppStateFromLocalStorage();
       if (!loaded) {
