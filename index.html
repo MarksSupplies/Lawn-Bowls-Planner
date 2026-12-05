@@ -65,7 +65,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v168
+              v169
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls & Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -723,7 +723,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 168 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 169 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -814,7 +814,7 @@
   <!-- Application Logic -->
   <script>
     // System State Storage Key
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v168';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v169';
 
     // Format Specifications Definition
     const FORMAT_SPECS = {
@@ -1688,7 +1688,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 168,
+          version: 169,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2354,7 +2354,7 @@
     function exportFullTournamentJSON() {
       const payload = {
         appName: 'Lawn Bowls Tournament Planner Engine',
-        version: 168,
+        version: 169,
         exportDate: new Date().toISOString(),
         state: state,
         priorityGreens: priorityGreens,
