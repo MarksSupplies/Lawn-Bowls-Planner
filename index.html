@@ -81,7 +81,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v174
+              v176
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -737,7 +737,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 174 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 176 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -827,7 +827,7 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v174';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v176';
 
     const FORMAT_SPECS = {
       singles: { name: 'Singles (1v1)', targetTeamSize: 1, bowlsPerPlayer: 4 },
@@ -1633,7 +1633,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 174,
+          version: 176,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2141,7 +2141,7 @@
       try {
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 174,
+          version: 176,
           exportDate: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2655,13 +2655,21 @@
 
       const availableRinkSlots = [];
       const distinctGreens = new Set();
+      const orderedGreens = [];
+      const slotsByGreen = {};
       priorityGreens.forEach((pGreen) => {
         const rawName = pGreen.name ? pGreen.name.trim().toUpperCase() : '';
         if (rawName !== '') {
+          if (!slotsByGreen[rawName]) {
+            slotsByGreen[rawName] = [];
+            orderedGreens.push(rawName);
+          }
           const startR = Math.min(pGreen.startRink || 1, pGreen.endRink || 8);
           const endR = Math.max(pGreen.startRink || 1, pGreen.endRink || 8);
           for (let r = startR; r <= endR; r++) {
-            availableRinkSlots.push({ green: rawName, rink: r });
+            const slotObj = { green: rawName, rink: r };
+            availableRinkSlots.push(slotObj);
+            slotsByGreen[rawName].push(slotObj);
             distinctGreens.add(rawName);
           }
         }
@@ -2671,14 +2679,75 @@
         for (let g = 1; g <= (state.greensAvailable || 1); g++) {
           const greenLabel = String.fromCharCode(64 + g);
           distinctGreens.add(greenLabel);
+          orderedGreens.push(greenLabel);
+          slotsByGreen[greenLabel] = [];
           for (let r = 1; r <= (state.rinksPerGreen || 8); r++) {
-            availableRinkSlots.push({ green: greenLabel, rink: r });
+            const slotObj = { green: greenLabel, rink: r };
+            availableRinkSlots.push(slotObj);
+            slotsByGreen[greenLabel].push(slotObj);
           }
         }
       }
 
       const hasMultipleGreens = distinctGreens.size > 1;
       const totalAvailableRinks = Math.max(1, availableRinkSlots.length);
+
+      // Determines how many greens to open in a Round Robin round: starts with the first green
+      // and opens additional greens in priority order only when matches exceed currently opened rink
+      // capacity, stopping once opened greens have fewer or equal matches than opened rinks.
+      function selectActiveGreensForRoundRobin(matchCount) {
+        if (matchCount <= 0 || orderedGreens.length === 0) return [];
+        const active = [orderedGreens[0]];
+        let openedCapacity = (slotsByGreen[orderedGreens[0]] || []).length;
+
+        for (let i = 1; i < orderedGreens.length; i++) {
+          if (matchCount <= openedCapacity) {
+            break;
+          }
+          const nextGreen = orderedGreens[i];
+          active.push(nextGreen);
+          openedCapacity += (slotsByGreen[nextGreen] || []).length;
+        }
+        return active;
+      }
+
+      // Computes balanced target match counts across active greens when multiple greens are triggered,
+      // respecting each green's available rink count.
+      function computeTargetCountsPerGreen(matchCount, activeGreenList) {
+        const targets = {};
+        activeGreenList.forEach(g => { targets[g] = 0; });
+        if (matchCount <= 0 || activeGreenList.length === 0) return targets;
+
+        const baseShare = Math.floor(matchCount / activeGreenList.length);
+        let remainder = matchCount % activeGreenList.length;
+        let unassigned = matchCount;
+
+        activeGreenList.forEach(g => {
+          const cap = (slotsByGreen[g] || []).length;
+          const desired = baseShare + (remainder > 0 ? 1 : 0);
+          if (remainder > 0) remainder -= 1;
+          const alloc = Math.min(cap, desired);
+          targets[g] = alloc;
+          unassigned -= alloc;
+        });
+
+        while (unassigned > 0) {
+          let progressed = false;
+          for (let i = 0; i < activeGreenList.length && unassigned > 0; i++) {
+            const g = activeGreenList[i];
+            const cap = (slotsByGreen[g] || []).length;
+            if (targets[g] < cap) {
+              targets[g] += 1;
+              unassigned -= 1;
+              progressed = true;
+            }
+          }
+          if (!progressed) break;
+        }
+
+        return targets;
+      }
+
       const fullSchedule = [];
 
       if (!isRoundRobin) {
@@ -2794,12 +2863,14 @@
       const unpairedByeCount = {};
       const totalByeCount = {};
       const lastUnpairedByeRoundByTeam = {};
+      let lastUnpairedByeRotationList = [];
       activeTeamLabels.forEach(lbl => {
         completedRoundsCount[lbl] = 0;
         unpairedByeCount[lbl] = 0;
         totalByeCount[lbl] = 0;
         lastUnpairedByeRoundByTeam[lbl] = -Infinity;
       });
+      let lastSelectedUnpairedByeTeam = null;
 
       let retainedRinkByePriorityTeamLabels = new Set();
       let previousRoundByeTeamLabels = new Set();
@@ -2865,11 +2936,19 @@
 
       function pickTeamForUnpairedBye(candidates, roundNum) {
         if (!candidates || candidates.length === 0) return null;
-        const sorted = [...candidates].sort((a, b) => {
-          const totalDiff = (totalByeCount[a.label] || 0) - (totalByeCount[b.label] || 0);
-          if (totalDiff !== 0) return totalDiff;
+
+        // Filter out the previously selected unpaired-bye team whenever any other candidate exists
+        const nonRepeatingPool = candidates.filter(c => c.label !== lastSelectedUnpairedByeTeam);
+        const pool = nonRepeatingPool.length > 0 ? nonRepeatingPool : candidates;
+
+        const sorted = [...pool].sort((a, b) => {
           const countDiff = (unpairedByeCount[a.label] || 0) - (unpairedByeCount[b.label] || 0);
           if (countDiff !== 0) return countDiff;
+          const totalDiff = (totalByeCount[a.label] || 0) - (totalByeCount[b.label] || 0);
+          if (totalDiff !== 0) return totalDiff;
+          const aRetained = retainedRinkByePriorityTeamLabels.has(a.label) ? 1 : 0;
+          const bRetained = retainedRinkByePriorityTeamLabels.has(b.label) ? 1 : 0;
+          if (aRetained !== bRetained) return aRetained - bRetained;
           const aHadByeLast = previousRoundByeTeamLabels.has(a.label) ? 1 : 0;
           const bHadByeLast = previousRoundByeTeamLabels.has(b.label) ? 1 : 0;
           if (aHadByeLast !== bHadByeLast) return aHadByeLast - bHadByeLast;
@@ -2878,6 +2957,7 @@
           return activeTeamLabels.indexOf(a.label) - activeTeamLabels.indexOf(b.label);
         });
         const chosen = sorted[0];
+        lastSelectedUnpairedByeTeam = chosen.label;
         unpairedByeCount[chosen.label] = (unpairedByeCount[chosen.label] || 0) + 1;
         totalByeCount[chosen.label] = (totalByeCount[chosen.label] || 0) + 1;
         lastUnpairedByeRoundByTeam[chosen.label] = roundNum;
@@ -2892,19 +2972,23 @@
         if (teamsNeedingRound.length === 0) break;
 
         const priorityByeSetForRound = new Set([...previousRoundByeTeamLabels, ...retainedRinkByePriorityTeamLabels]);
-        const roundMatchups = selectBestMatchupsForRound(teamsNeedingRound, priorityByeSetForRound);
+        const preselectedUnpairedByeTeam = (teamsNeedingRound.length % 2 === 1)
+          ? pickTeamForUnpairedBye(teamsNeedingRound, roundIndex)
+          : null;
+        const teamsToPairForRound = preselectedUnpairedByeTeam
+          ? teamsNeedingRound.filter(t => t.label !== preselectedUnpairedByeTeam.label)
+          : teamsNeedingRound;
+        const roundMatchups = selectBestMatchupsForRound(teamsToPairForRound, priorityByeSetForRound);
 
         const pairedTeamLabels = new Set();
         roundMatchups.forEach(m => {
           pairedTeamLabels.add(m.teamA.label);
           pairedTeamLabels.add(m.teamB.label);
         });
-        const unmatchedTeams = teamsNeedingRound.filter(t => !pairedTeamLabels.has(t.label));
+        const unmatchedTeams = teamsToPairForRound.filter(t => !pairedTeamLabels.has(t.label));
 
-        const totalMatchesInRound = roundMatchups.length;
-        const exceedsRinkCapacity = totalMatchesInRound > totalAvailableRinks;
-
-        if (exceedsRinkCapacity && roundIndex === 1) {
+        const exceedsRinkCapacity = roundMatchups.length > totalAvailableRinks;
+        if (exceedsRinkCapacity) {
           roundRobinRinkOverflowWarningActive = true;
         }
 
@@ -2926,6 +3010,12 @@
         const roundFixtures = [];
         const currentRoundByeLabels = new Set();
 
+        const activeRoundGreens = selectActiveGreensForRoundRobin(rinkPlayingMatchups.length);
+        const activeRoundGreenSet = new Set(activeRoundGreens);
+        const targetMatchesByGreen = computeTargetCountsPerGreen(rinkPlayingMatchups.length, activeRoundGreens);
+        const assignedCountByGreen = {};
+        activeRoundGreens.forEach(g => { assignedCountByGreen[g] = 0; });
+
         for (let mIdx = 0; mIdx < rinkPlayingMatchups.length; mIdx++) {
           const { teamA, teamB } = rinkPlayingMatchups[mIdx];
 
@@ -2936,6 +3026,10 @@
             if (assignedRinkIndices.has(slotIdx)) continue;
 
             const slot = availableRinkSlots[slotIdx];
+            if (activeRoundGreenSet.size > 0 && !activeRoundGreenSet.has(slot.green)) {
+              continue;
+            }
+
             const rinkKey = `G${slot.green}-R${slot.rink}`;
             const greenKey = `${slot.green}`;
 
@@ -2944,14 +3038,25 @@
             const sameRinkPenalty = ((rinkVisitsA > 0 ? 10000 + rinkVisitsA * 1000 : 0) +
                                     (rinkVisitsB > 0 ? 10000 + rinkVisitsB * 1000 : 0));
 
-            let sameGreenPenalty = 0;
-            if (hasMultipleGreens) {
+            let multiGreenBalancePenalty = 0;
+            if (activeRoundGreens.length > 1) {
+              const currentInGreen = assignedCountByGreen[greenKey] || 0;
+              const targetInGreen = targetMatchesByGreen[greenKey] || 0;
+              const isOverTarget = currentInGreen >= targetInGreen;
+              multiGreenBalancePenalty += (isOverTarget ? 2500 : 0) + (currentInGreen * 250);
+
               const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
               const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
-              sameGreenPenalty = (greenVisitsA * 100) + (greenVisitsB * 100);
+              multiGreenBalancePenalty += (greenVisitsA * 40) + (greenVisitsB * 40);
+            } else if (hasMultipleGreens) {
+              const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
+              const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
+              multiGreenBalancePenalty += (greenVisitsA * 100) + (greenVisitsB * 100);
             }
 
-            const totalPenalty = sameRinkPenalty + sameGreenPenalty + (slotIdx * 0.01);
+            // Preserve priority order (startRink to endRink) as tie-breaker while avoiding repeat rinks
+            const priorityOrderPenalty = slotIdx * 0.01;
+            const totalPenalty = sameRinkPenalty + multiGreenBalancePenalty + priorityOrderPenalty;
             if (totalPenalty < bestPenalty) {
               bestPenalty = totalPenalty;
               bestSlotIndex = slotIdx;
@@ -2959,11 +3064,20 @@
           }
 
           if (bestSlotIndex === -1) {
-            bestSlotIndex = mIdx % availableRinkSlots.length;
+            bestSlotIndex = availableRinkSlots.findIndex(
+              (s, idx) => !assignedRinkIndices.has(idx) && activeRoundGreenSet.has(s.green)
+            );
+            if (bestSlotIndex === -1) {
+              bestSlotIndex = availableRinkSlots.findIndex((_, idx) => !assignedRinkIndices.has(idx));
+            }
+            if (bestSlotIndex === -1) {
+              bestSlotIndex = mIdx % availableRinkSlots.length;
+            }
           }
 
           const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 'A', rink: 1 };
           assignedRinkIndices.add(bestSlotIndex);
+          assignedCountByGreen[chosenSlot.green] = (assignedCountByGreen[chosenSlot.green] || 0) + 1;
 
           const rinkKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
           const greenKey = `${chosenSlot.green}`;
@@ -3019,7 +3133,7 @@
         const eligibleUnpairedByeTeams = unmatchedTeams.filter(
           t => !currentRoundByeLabels.has(t.label) && completedRoundsCount[t.label] < totalRounds
         );
-        const unpairedByeTeam = pickTeamForUnpairedBye(eligibleUnpairedByeTeams, roundIndex);
+        const unpairedByeTeam = preselectedUnpairedByeTeam || pickTeamForUnpairedBye(eligibleUnpairedByeTeams, roundIndex);
         if (unpairedByeTeam) {
           currentRoundByeLabels.add(unpairedByeTeam.label);
           completedRoundsCount[unpairedByeTeam.label] = (completedRoundsCount[unpairedByeTeam.label] || 0) + 1;
@@ -4727,25 +4841,32 @@
       `;
     }
 
-    function renderKnockoutBracketScorecards(lifeSysOverride = null) {
+    function renderKnockoutBracketScorecards() {
       const container = document.getElementById('modeScorecardsContent');
-      const heading = document.getElementById('modeScorecardsHeading');
       const badge = document.getElementById('modeScorecardsBadge');
+      const heading = document.getElementById('modeScorecardsHeading');
       if (!container) return;
+
       container.innerHTML = '';
 
       const isPostSection = (state.selectedTournamentFormat === 'sectionKnockout');
-      const knockoutTeams = getEffectiveKnockoutTeams();
+      const lifeSys = state.selectedLifeSystem || 'singleLife';
+      const isDoubleLife = (lifeSys !== 'singleLife');
 
-      if (knockoutTeams.length === 0) {
-        container.innerHTML = `<div class="p-8 text-center bg-white rounded-2xl border border-dashed border-slate-300 text-slate-400 text-sm">${isPostSection ? 'Section Play teams not yet available for Knockout scorecards.' : 'No teams registered to generate Knockout scorecards.'}</div>`;
-        return;
+      let knockoutTeams = [];
+      if (isPostSection) {
+        const postSectionData = getPostSectionQualifyingTeams();
+        knockoutTeams = postSectionData.teams;
+      } else {
+        const distResult = calculateKnockoutTeamDistribution();
+        knockoutTeams = distResult.teams.filter(t => !t.isBye);
       }
 
-      const lifeSys = lifeSysOverride || state.selectedLifeSystem || 'singleLife';
+      const totalTeams = Math.max(2, knockoutTeams.length);
       let bracketSize = 2;
-      while (bracketSize < knockoutTeams.length) bracketSize *= 2;
-      const baseBracketRounds = Math.max(1, Math.ceil(Math.log2(bracketSize)));
+      while (bracketSize < totalTeams) bracketSize *= 2;
+      const baseBracketRounds = Math.ceil(Math.log2(bracketSize));
+
       const { teamRoundStatus, roundNames, totalScorecardRounds } = buildKnockoutBracketTeamScheduleMap(
         knockoutTeams,
         bracketSize,
@@ -4754,38 +4875,35 @@
       );
 
       if (heading) {
-        heading.innerText = lifeSys === 'singleLife'
-          ? (isPostSection ? 'Post Section Play Knockout Brackets Scorecard' : 'Knockout Brackets Scorecard')
-          : 'Knockout Brackets Double Life Scorecard';
-      }
-      if (badge) {
-        badge.innerText = lifeSys === 'singleLife'
-          ? `${totalScorecardRounds} Bracket Round${totalScorecardRounds === 1 ? '' : 's'} \u2022 Single Life`
-          : `${totalScorecardRounds} Max Bracket Round${totalScorecardRounds === 1 ? '' : 's'} \u2022 Double Life`;
-      }
-
-      const standardFormat = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-      const standardTeamSize = standardFormat.targetTeamSize;
-
-      knockoutTeams.forEach((team) => {
-        const teamIdx = parseTeamIndexFromLabel(team.label);
-        const diff = team.playerCount - standardTeamSize;
-        let bowlerDiffBadgeHTML = '';
-        if (diff > 0) {
-          bowlerDiffBadgeHTML = `
-            <span class="text-xs font-semibold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full">
-              Added ${diff} bowler${diff === 1 ? '' : 's'}!
-            </span>
-          `;
-        } else if (diff < 0) {
-          const removedCount = Math.abs(diff);
-          bowlerDiffBadgeHTML = `
-            <span class="text-xs font-semibold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full">
-              Removed ${removedCount} bowler${removedCount === 1 ? '' : 's'}!
-            </span>
-          `;
+        if (isDoubleLife) {
+          heading.innerText = isPostSection
+            ? 'Post Section Play Knockout Brackets Double Life Scorecards'
+            : 'Knockout Brackets Double Life Scorecards';
+        } else {
+          heading.innerText = isPostSection
+            ? 'Post Section Play Knockout Brackets Scorecards'
+            : 'Knockout Brackets Scorecards';
         }
+      }
 
+      if (badge) {
+        const lifeLabel = lifeSys === 'doubleLife'
+          ? 'Double Life (Final)'
+          : (lifeSys === 'doubleLifePlate' ? 'Double Life (Plate)' : 'Single Life');
+        badge.innerText = `${lifeLabel} \u2022 ${knockoutTeams.length} Teams \u2022 ${totalScorecardRounds} Rounds`;
+      }
+
+      const sortedTeams = [...knockoutTeams].sort((a, b) =>
+        a.label.localeCompare(b.label, undefined, { numeric: true })
+      );
+
+      if (sortedTeams.length === 0) {
+        container.innerHTML = `<div class="p-8 text-center bg-white rounded-2xl border border-dashed border-slate-300 text-slate-400 text-sm">No teams in knockout bracket.</div>`;
+        return;
+      }
+
+      sortedTeams.forEach((team) => {
+        const teamIdx = parseTeamIndexFromLabel(team.label);
         const card = document.createElement('div');
         card.className = 'bg-white border border-slate-200/90 rounded-2xl p-2.5 sm:p-4 shadow-sm hover:shadow-md transition-shadow';
 
@@ -4797,13 +4915,14 @@
                   ${team.label}
                 </span>
                 <span class="text-xs font-extrabold text-slate-700">
-                  Team Roster &amp; Scorecard
+                  Team Roster &amp; Knockout Scorecard
                 </span>
               </div>
               <span class="text-[11px] font-bold text-amber-900 bg-amber-100/90 border border-amber-300 px-2.5 py-0.5 rounded-full inline-flex items-center">
                 Remember to put Team A or Team B etc on your Score Card
               </span>
             </div>
+            <span class="text-xs font-semibold text-slate-500">${team.playerCount} Bowler${team.playerCount === 1 ? '' : 's'}</span>
           </div>
 
           <div class="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-12 gap-2 items-stretch">
@@ -4811,8 +4930,11 @@
               <div class="flex flex-wrap items-center justify-between gap-1 mb-1">
                 <div class="flex items-center flex-wrap gap-1">
                   <span class="text-sm font-extrabold text-slate-900">${team.label}</span>
+                  ${getTeamScheduleBadge(team.label)}
                 </div>
-                ${bowlerDiffBadgeHTML}
+                <span class="text-xs font-semibold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full">
+                  ${team.playerCount} Bowlers
+                </span>
               </div>
               <div class="flex-1 min-w-0">
                 ${buildTeamRosterHTML(teamIdx, team.playerCount, team.bowlDist)}
@@ -4821,13 +4943,13 @@
 
             <div class="sm:col-span-7 bg-slate-50/70 rounded-xl p-2 border border-slate-200/80 flex flex-col min-w-0 overflow-hidden">
               <div class="flex items-center justify-between mb-1">
-                <span class="text-sm font-extrabold text-slate-900">Scorecard</span>
+                <span class="text-sm font-extrabold text-slate-900">Knockout Scorecard</span>
                 <span class="text-[11px] font-bold text-emerald-700 bg-emerald-100/80 px-2 py-0.5 rounded-full">
                   Enter Match Results
                 </span>
               </div>
               <div class="flex-1 min-w-0">
-                ${buildKnockoutBracketTeamScorecardHTML(team.label, totalScorecardRounds, teamRoundStatus[team.label], roundNames)}
+                ${buildKnockoutBracketTeamScorecardHTML(team.label, totalScorecardRounds, teamRoundStatus[team.label] || {}, roundNames)}
               </div>
             </div>
           </div>
@@ -4840,521 +4962,127 @@
 
     function calculateKnockoutTeamDistribution() {
       if (isCurrentDrawUnresolved || !currentDrawResolution || !currentDrawResolution.solution) {
-        return { teams: [], note: 'Tournament draw unresolved.' };
+        return { teams: [], byeCount: 0, totalBowlers: state.totalBowlers };
       }
-      const teams = currentDrawResolution.solution.activeTeams || [];
+
+      const activeTeams = currentDrawResolution.solution.activeTeams || [];
+      const byeCount = currentDrawResolution.solution.byeTeamsCount || 0;
+      const teams = [...activeTeams];
+
+      for (let b = 0; b < byeCount; b++) {
+        teams.push({
+          label: byeCount === 1 ? 'BYE' : `BYE_${b + 1}`,
+          playerCount: 0,
+          deltaTag: '',
+          isBye: true
+        });
+      }
+
       return {
         teams,
-        note: `${teams.length} active teams in Knockout Bracket (${currentDrawResolution.solution.strategyLabel}).`
+        byeCount,
+        totalBowlers: state.totalBowlers
       };
     }
 
-    function getEffectiveKnockoutTeams() {
-      if (state.selectedTournamentFormat === 'sectionKnockout') {
-        return getSectionPlayQualifiersForBracket();
+    function getPostSectionQualifyingTeams() {
+      const { sections } = getSectionPlayGroups();
+      if (!sections || sections.length === 0) {
+        return { teams: [], perSectionQualCount: 1, totalQualifiers: 0 };
       }
-      const distResult = calculateKnockoutTeamDistribution();
-      return distResult.teams || [];
-    }
-
-    function getSectionPlayQualifiersForBracket() {
-      const { sections } = generateSectionPlayScheduleData();
-      if (!sections || sections.length === 0) return [];
 
       const {
+        targetTotalSpots,
         perSectionSpots,
         sectionEffectiveEntries,
         qualificationDetermined
       } = getResolvedSectionQualifyingAllocations();
       const sectionsStandings = getSectionPlayStandingsBySection();
-      const rawBuckets = [];
-
-      sections.forEach((sec, sIdx) => {
-        const secStanding = sectionsStandings[sIdx];
-        const rankedEntries = (qualificationDetermined && sectionEffectiveEntries[sIdx])
-          ? sectionEffectiveEntries[sIdx]
-          : (secStanding ? secStanding.rankedTeams : []);
-        const spotsCount = perSectionSpots[sIdx] || 0;
-        const bucket = [];
-        for (let i = 0; i < spotsCount; i++) {
-          const entry = rankedEntries[i];
-          if (entry && entry.team && !entry.team.isBye) {
-            const canAdvance = qualificationDetermined && !entry.pendingPlayoffTie && entry.isQualified !== false;
-            bucket.push({
-              ...entry.team,
-              isTBD: !canAdvance,
-              tbdLabel: `TBD (Sec ${sec.sectionLetter} #${i + 1})`,
-              sectionLetter: sec.sectionLetter,
-              sectionRank: i + 1
-            });
-          } else {
-            bucket.push({
-              label: `TBD (Sec ${sec.sectionLetter} #${i + 1})`,
-              isTBD: true,
-              playerCount: 0,
-              sectionLetter: sec.sectionLetter,
-              sectionRank: i + 1
-            });
-          }
-        }
-        rawBuckets.push(bucket);
-      });
-
-      const isSeededTransition = (state.selectedSectionBracketTransition === 'seeded');
       const qualifiers = [];
 
-      if (isSeededTransition) {
-        const maxRankDepth = rawBuckets.reduce((mx, b) => Math.max(mx, b.length), 0);
-        for (let rIdx = 0; rIdx < maxRankDepth; rIdx++) {
-          const tierItems = [];
-          rawBuckets.forEach(bucket => {
-            if (bucket[rIdx]) tierItems.push(bucket[rIdx]);
-          });
-          if (rIdx % 2 === 1) {
-            tierItems.reverse();
+      for (let s = 0; s < sections.length; s++) {
+        const secStanding = sectionsStandings[s];
+        const sectionLetter = secStanding ? secStanding.sectionLetter : String.fromCharCode(65 + s);
+        const rankedEntries = (qualificationDetermined && sectionEffectiveEntries[s])
+          ? sectionEffectiveEntries[s]
+          : (secStanding ? secStanding.rankedTeams : []);
+        const spotsInThisSection = perSectionSpots[s] || 0;
+
+        for (let idx = 0; idx < rankedEntries.length; idx++) {
+          const entry = rankedEntries[idx];
+          const isQualifiedTeam = qualificationDetermined && idx < spotsInThisSection && !entry.pendingPlayoffTie && entry.isQualified !== false;
+          if (isQualifiedTeam) {
+            const rankSuffix = idx === 0 ? '1st' : (idx === 1 ? '2nd' : (idx === 2 ? '3rd' : `${idx + 1}th`));
+            qualifiers.push({
+              ...entry.team,
+              isBye: false,
+              sectionLetter,
+              sectionRank: idx + 1,
+              seedLabel: `Sec ${sectionLetter} (${rankSuffix})`
+            });
+          } else if (qualificationDetermined && !entry.pendingPlayoffTie) {
+            const rankSuffix = idx === 0 ? '1st' : (idx === 1 ? '2nd' : (idx === 2 ? '3rd' : `${idx + 1}th`));
+            qualifiers.push({
+              label: `TBD (Sec ${sectionLetter} ${rankSuffix})`,
+              playerCount: 0,
+              deltaTag: '',
+              isBye: true,
+              isPlaceholder: true,
+              sectionLetter,
+              sectionRank: idx + 1,
+              seedLabel: `Sec ${sectionLetter} (${rankSuffix})`
+            });
+          } else {
+            const rankSuffix = idx === 0 ? '1st' : (idx === 1 ? '2nd' : (idx === 2 ? '3rd' : `${idx + 1}th`));
+            qualifiers.push({
+              label: `TBD (Sec ${sectionLetter} ${rankSuffix})`,
+              playerCount: 0,
+              deltaTag: '',
+              isBye: true,
+              isPlaceholder: true,
+              sectionLetter,
+              sectionRank: idx + 1,
+              seedLabel: `Sec ${sectionLetter} (${rankSuffix})`
+            });
           }
-          qualifiers.push(...tierItems);
-        }
-      } else {
-        rawBuckets.forEach(bucket => {
-          qualifiers.push(...bucket);
-        });
-      }
-
-      return qualifiers;
-    }
-
-    function renderKnockoutBracketView(modeOverride = null) {
-      const container = document.getElementById('bracketTreeContent');
-      const topScroll = document.getElementById('bracketTopScrollbar');
-      const topScrollInner = document.getElementById('bracketTopScrollbarInner');
-      const heading = document.getElementById('bracketTitleHeading');
-      const badge = document.getElementById('bracketSystemBadge');
-      if (!container) return;
-
-      container.innerHTML = '';
-
-      const activeView = modeOverride || state.viewMode;
-      const isPostSection = (state.selectedTournamentFormat === 'sectionKnockout' || activeView === 'postSectionBracket');
-      const teams = getEffectiveKnockoutTeams();
-      const format = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-      const totalTeamBowls = format.targetTeamSize * format.bowlsPerPlayer;
-
-      if (teams.length === 0) {
-        if (topScroll) topScroll.classList.add('hidden');
-        container.innerHTML = `<div class="p-6 text-center text-slate-400 italic">${isPostSection ? 'Section Play teams not yet available for Post Section Play Knockout Brackets.' : 'No teams registered to generate Knockout Brackets.'}</div>`;
-        return;
-      }
-
-      const hasTBDTeams = teams.some(t => t && t.isTBD);
-      const isDoubleLifePlate = (activeView === 'doubleLifeBracket') || (!isPostSection && state.selectedLifeSystem === 'doubleLifePlate');
-      const isDoubleLifeWinningLoser = (activeView === 'doubleLifeWinningLoser') || (!isPostSection && state.selectedLifeSystem === 'doubleLife');
-      const isDoubleLife = isDoubleLifePlate || isDoubleLifeWinningLoser;
-
-      if (heading) {
-        if (activeView === 'postSectionBracket') {
-          heading.innerText = 'Post Section Play Knockout Brackets';
-        } else if (isDoubleLifePlate) {
-          heading.innerText = 'Knockout Brackets Double Life (losers go to a plate round)';
-        } else if (isDoubleLifeWinningLoser) {
-          heading.innerText = 'Knockout Brackets Double Life (winning loser returns to final)';
-        } else {
-          heading.innerText = 'Knockout Bracket Tree';
         }
       }
 
-      let bracketSize = 2;
-      while (bracketSize < teams.length) bracketSize *= 2;
-      const numRounds = Math.max(1, Math.ceil(Math.log2(bracketSize)));
-      const seedOrder = getBracketSeedingOrderForSize(bracketSize);
-      const seededSlots = seedOrder.map(seedNum => {
-        const teamIdx = seedNum - 1;
-        return teamIdx < teams.length ? teams[teamIdx] : { label: 'BYE', isBye: true };
-      });
-
-      const availableRinkSlots = getAvailablePriorityRinkSlots();
-      const rinkCount = Math.max(1, availableRinkSlots.length);
-
-      if (badge) {
-        if (isDoubleLifePlate) {
-          badge.innerText = `Double Life (Plate Round) \u2022 ${teams.length} Teams \u2022 ${totalTeamBowls} Bowls/Team`;
-        } else if (isDoubleLifeWinningLoser) {
-          badge.innerText = `Double Life (Winning Loser Final) \u2022 ${teams.length} Teams \u2022 ${totalTeamBowls} Bowls/Team`;
-        } else if (isPostSection) {
-          badge.innerText = `Post Section Knockout \u2022 ${teams.length} Qualifiers \u2022 ${totalTeamBowls} Bowls/Team`;
-        } else {
-          badge.innerText = `Single Life Elimination \u2022 ${teams.length} Teams \u2022 ${totalTeamBowls} Bowls/Team`;
+      if (state.selectedSectionBracketTransition === 'seeded') {
+        const byRank = [];
+        const maxRank = Math.max(1, ...qualifiers.map(q => q.sectionRank || 1));
+        for (let r = 1; r <= maxRank; r++) {
+          const groupAtRank = qualifiers.filter(q => (q.sectionRank || 1) === r);
+          if (r % 2 === 0) groupAtRank.reverse();
+          byRank.push(...groupAtRank);
         }
-      }
-
-      function getTeamDisplayWithSkip(teamObj) {
-        if (!teamObj || teamObj.isBye) {
-          return { mainLabel: 'BYE', skipName: '', isBye: true, isTBD: false, playerCount: 0, bowlDist: null };
-        }
-        if (teamObj.isTBD) {
-          return { mainLabel: teamObj.label, skipName: '', isBye: false, isTBD: true, playerCount: 0, bowlDist: null };
-        }
-        const teamIdx = parseTeamIndexFromLabel(teamObj.label);
-        const skipName = masterRoster[teamIdx] && masterRoster[teamIdx][0] ? masterRoster[teamIdx][0].trim() : '';
         return {
-          mainLabel: teamObj.label,
-          skipName: skipName ? skipName.toUpperCase() : '',
-          isBye: false,
-          isTBD: false,
-          playerCount: teamObj.playerCount,
-          bowlDist: teamObj.bowlDist
+          teams: byRank,
+          perSectionQualCount: Math.max(1, ...perSectionSpots),
+          totalQualifiers: targetTotalSpots
         };
       }
 
-      const winnersBracketData = [];
-      let currentMatchCount = bracketSize / 2;
-
-      for (let r = 0; r < numRounds; r++) {
-        const roundMatches = [];
-        for (let m = 0; m < currentMatchCount; m++) {
-          const matchNum = m + 1;
-          const slot = availableRinkSlots[(r * currentMatchCount + m) % rinkCount];
-          const greenRinkStr = `${slot.green}${slot.rink}`;
-
-          let teamAInfo = { mainLabel: `Winner R${r} M${m * 2 + 1}`, skipName: '', isBye: false, isTBD: true };
-          let teamBInfo = { mainLabel: `Winner R${r} M${m * 2 + 2}`, skipName: '', isBye: false, isTBD: true };
-          let isAutoBye = false;
-          let advancingTeam = null;
-
-          if (r === 0) {
-            const slotA = seededSlots[m * 2];
-            const slotB = seededSlots[m * 2 + 1];
-            teamAInfo = getTeamDisplayWithSkip(slotA);
-            teamBInfo = getTeamDisplayWithSkip(slotB);
-
-            if (!teamAInfo.isBye && teamBInfo.isBye) {
-              isAutoBye = true;
-              advancingTeam = teamAInfo;
-            } else if (teamAInfo.isBye && !teamBInfo.isBye) {
-              isAutoBye = true;
-              advancingTeam = teamBInfo;
-            }
-          }
-
-          const scoreKey = `KO_W_R${r + 1}_M${matchNum}`;
-          const savedScore = modeScorecardStore[scoreKey] || { scoreA: '', scoreB: '' };
-
-          if (!isAutoBye && savedScore.scoreA !== '' && savedScore.scoreB !== '') {
-            const pA = parseInt(savedScore.scoreA, 10) || 0;
-            const pB = parseInt(savedScore.scoreB, 10) || 0;
-            if (pA > pB && !teamAInfo.isTBD && !teamAInfo.isBye) {
-              advancingTeam = teamAInfo;
-            } else if (pB > pA && !teamBInfo.isTBD && !teamBInfo.isBye) {
-              advancingTeam = teamBInfo;
-            }
-          }
-
-          roundMatches.push({
-            roundNum: r + 1,
-            matchNum,
-            greenRinkStr,
-            teamAInfo,
-            teamBInfo,
-            isAutoBye,
-            advancingTeam,
-            scoreKey,
-            savedScore
-          });
-        }
-
-        if (r > 0 && winnersBracketData[r - 1]) {
-          const prevMatches = winnersBracketData[r - 1];
-          roundMatches.forEach((rm, mIdx) => {
-            const feederA = prevMatches[mIdx * 2];
-            const feederB = prevMatches[mIdx * 2 + 1];
-            if (feederA && feederA.advancingTeam) {
-              rm.teamAInfo = { ...feederA.advancingTeam };
-            }
-            if (feederB && feederB.advancingTeam) {
-              rm.teamBInfo = { ...feederB.advancingTeam };
-            }
-            const scoreKey = rm.scoreKey;
-            const savedScore = modeScorecardStore[scoreKey] || { scoreA: '', scoreB: '' };
-            rm.savedScore = savedScore;
-            if (!rm.isAutoBye && savedScore.scoreA !== '' && savedScore.scoreB !== '' && !rm.teamAInfo.isTBD && !rm.teamBInfo.isTBD) {
-              const pA = parseInt(savedScore.scoreA, 10) || 0;
-              const pB = parseInt(savedScore.scoreB, 10) || 0;
-              if (pA > pB) rm.advancingTeam = rm.teamAInfo;
-              else if (pB > pA) rm.advancingTeam = rm.teamBInfo;
-            }
-          });
-        }
-
-        winnersBracketData.push(roundMatches);
-        currentMatchCount /= 2;
-      }
-
-      const roundTitles = [];
-      for (let r = 0; r < numRounds; r++) {
-        if (r === numRounds - 1) roundTitles.push(isDoubleLifeWinningLoser ? 'Winners Final' : 'Grand Final');
-        else if (r === numRounds - 2) roundTitles.push('Semi-Final');
-        else if (r === numRounds - 3) roundTitles.push('Quarter-Final');
-        else roundTitles.push(`Round ${r + 1}`);
-      }
-
-      function renderBracketSlotRowHTML(info, scoreKey, isTopSlot, scoreVal, isAutoBye) {
-        const safeKey = scoreKey.replace(/[^a-zA-Z0-9_]/g, '_');
-        const inputId = `ko_score_${safeKey}_${isTopSlot ? 'A' : 'B'}`;
-        const borderClass = isTopSlot ? 'border-b border-slate-200' : '';
-
-        if (info.isBye) {
-          return `
-            <div class="flex items-center justify-between px-2.5 py-2 bg-slate-50 text-slate-400 italic text-xs ${borderClass}">
-              <span class="font-semibold">BYE</span>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-500">--</span>
-            </div>
-          `;
-        }
-
-        const skipText = info.skipName ? ` <span class="text-purple-700 font-extrabold text-[11px]">(${info.skipName})</span>` : '';
-        const bowlsText = (!info.isTBD && info.bowlDist)
-          ? `<span class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded ml-1">${info.bowlDist.totalTeamBowls}b</span>`
-          : '';
-        const textStyle = info.isTBD ? 'text-slate-500 font-semibold italic' : 'text-slate-900 font-extrabold';
-
-        return `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-white ${borderClass}">
-            <div class="truncate text-xs ${textStyle}" title="${info.mainLabel}${info.skipName ? ' (' + info.skipName + ')' : ''}">
-              <span>${info.mainLabel}</span>${skipText}${bowlsText}
-            </div>
-            <input
-              type="text"
-              inputmode="numeric"
-              pattern="[0-9]*"
-              id="${inputId}"
-              value="${scoreVal || ''}"
-              placeholder="0"
-              ${isAutoBye || info.isTBD ? 'disabled' : ''}
-              oninput="updateKnockoutMatchScore('${scoreKey}', '${isTopSlot ? 'A' : 'B'}', this.value)"
-              class="w-11 text-center text-xs font-extrabold rounded border ${isAutoBye || info.isTBD ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-slate-50 text-slate-900 border-slate-300 focus:bg-white focus:border-bowls-700'} py-1 outline-none transition flex-shrink-0"
-            />
-          </div>
-        `;
-      }
-
-      const mainGridWrapper = document.createElement('div');
-      mainGridWrapper.className = 'min-w-max space-y-8';
-
-      const winnersSection = document.createElement('div');
-      winnersSection.className = 'space-y-3';
-
-      const winnersHeaderRow = document.createElement('div');
-      winnersHeaderRow.className = 'flex items-center gap-4';
-      roundTitles.forEach((title) => {
-        const colHead = document.createElement('div');
-        colHead.className = 'w-64 flex-shrink-0 text-center bg-slate-900 text-white font-extrabold text-xs uppercase tracking-wider py-2 rounded-xl shadow-2xs';
-        colHead.innerText = title;
-        winnersHeaderRow.appendChild(colHead);
-      });
-      winnersSection.appendChild(winnersHeaderRow);
-
-      const winnersColsRow = document.createElement('div');
-      winnersColsRow.className = 'flex items-stretch gap-4';
-
-      const baseCardHeightPx = 112;
-      const baseGapPx = 16;
-
-      winnersBracketData.forEach((roundMatches, rIdx) => {
-        const colDiv = document.createElement('div');
-        colDiv.className = 'w-64 flex-shrink-0 flex flex-col justify-around';
-        const unitHeight = (baseCardHeightPx + baseGapPx) * Math.pow(2, rIdx);
-        colDiv.style.minHeight = `${Math.max(baseCardHeightPx, winnersBracketData[0].length * (baseCardHeightPx + baseGapPx))}px`;
-
-        roundMatches.forEach((mObj) => {
-          const slotWrapper = document.createElement('div');
-          slotWrapper.className = 'flex items-center justify-center relative';
-          slotWrapper.style.height = `${unitHeight}px`;
-
-          const cardEl = document.createElement('div');
-          cardEl.className = 'w-full rounded-xl border-2 border-slate-200 bg-white shadow-2xs overflow-hidden relative';
-
-          const statusBadge = mObj.isAutoBye
-            ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300">BYE</span>`
-            : `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">Rink ${mObj.greenRinkStr}</span>`;
-
-          const advanceBanner = mObj.advancingTeam && !mObj.advancingTeam.isTBD
-            ? `<div class="bg-emerald-50/90 border-t border-emerald-200 px-2.5 py-1 text-[10px] font-extrabold text-emerald-900 flex items-center justify-between">
-                 <span>Advances:</span>
-                 <span class="truncate ml-1">${mObj.advancingTeam.mainLabel}</span>
-               </div>`
-            : '';
-
-          cardEl.innerHTML = `
-            <div class="bg-slate-100 border-b border-slate-200 px-2.5 py-1 flex items-center justify-between">
-              <span class="text-[10px] font-extrabold text-slate-600 uppercase">Match ${mObj.matchNum}</span>
-              ${statusBadge}
-            </div>
-            ${renderBracketSlotRowHTML(mObj.teamAInfo, mObj.scoreKey, true, mObj.savedScore.scoreA, mObj.isAutoBye)}
-            ${renderBracketSlotRowHTML(mObj.teamBInfo, mObj.scoreKey, false, mObj.savedScore.scoreB, mObj.isAutoBye)}
-            ${advanceBanner}
-          `;
-
-          if (rIdx < numRounds - 1) {
-            const connectorLine = document.createElement('div');
-            connectorLine.className = 'w-4 h-0.5 bg-slate-300 flex-shrink-0';
-            const rowFlex = document.createElement('div');
-            rowFlex.className = 'w-full flex items-center';
-            rowFlex.appendChild(cardEl);
-            rowFlex.appendChild(connectorLine);
-            slotWrapper.appendChild(rowFlex);
-          } else {
-            slotWrapper.appendChild(cardEl);
-          }
-
-          colDiv.appendChild(slotWrapper);
-        });
-
-        winnersColsRow.appendChild(colDiv);
-      });
-
-      winnersSection.appendChild(winnersColsRow);
-      mainGridWrapper.appendChild(winnersSection);
-
-      if (isDoubleLife) {
-        const losersSection = document.createElement('div');
-        losersSection.className = 'pt-6 border-t-2 border-dashed border-amber-300 space-y-4';
-
-        const losersTitleText = isDoubleLifePlate
-          ? 'Plate Round Bracket (First-Round / Early Losers)'
-          : 'Elimination / Second-Life Bracket (Losers Return to Contention)';
-
-        losersSection.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center space-x-2">
-              <i class="ph-bold ph-arrows-counter-clockwise text-amber-600 text-lg"></i>
-              <h4 class="text-sm font-extrabold text-slate-900">${losersTitleText}</h4>
-            </div>
-            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-              ${isDoubleLifePlate ? 'Plate Round Active' : 'Winning Loser Advances to Final'}
-            </span>
-          </div>
-        `;
-
-        const losersRoundsCount = Math.max(1, (numRounds - 1) * 2);
-        const losersRow = document.createElement('div');
-        losersRow.className = 'flex items-start gap-4';
-
-        for (let lr = 0; lr < losersRoundsCount; lr++) {
-          const lCol = document.createElement('div');
-          lCol.className = 'w-64 flex-shrink-0 space-y-3';
-
-          const isFinalLoserRound = (lr === losersRoundsCount - 1);
-          const lHeadLabel = isFinalLoserRound
-            ? (isDoubleLifePlate ? 'Plate Final' : 'Second-Life Final')
-            : `Second-Life Round ${lr + 1}`;
-
-          const lHead = document.createElement('div');
-          lHead.className = 'text-center bg-amber-900 text-amber-50 font-extrabold text-xs uppercase tracking-wider py-2 rounded-xl';
-          lHead.innerText = lHeadLabel;
-          lCol.appendChild(lHead);
-
-          const matchesInLoserRound = Math.max(1, Math.floor(bracketSize / Math.pow(2, Math.floor(lr / 2) + 2)));
-          for (let lm = 0; lm < matchesInLoserRound; lm++) {
-            const slot = availableRinkSlots[(lr * matchesInLoserRound + lm) % rinkCount];
-            const lScoreKey = `KO_L_R${lr + 1}_M${lm + 1}`;
-            const lSaved = modeScorecardStore[lScoreKey] || { scoreA: '', scoreB: '' };
-
-            const lCard = document.createElement('div');
-            lCard.className = 'rounded-xl border-2 border-amber-200 bg-white shadow-2xs overflow-hidden';
-            lCard.innerHTML = `
-              <div class="bg-amber-50 border-b border-amber-200 px-2.5 py-1 flex items-center justify-between">
-                <span class="text-[10px] font-extrabold text-amber-900 uppercase">Elim Match ${lm + 1}</span>
-                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-200/80 text-amber-950">Rink ${slot.green}${slot.rink}</span>
-              </div>
-              ${renderBracketSlotRowHTML({ mainLabel: `Loser Entry A`, skipName: '', isBye: false, isTBD: true }, lScoreKey, true, lSaved.scoreA, false)}
-              ${renderBracketSlotRowHTML({ mainLabel: `Loser Entry B`, skipName: '', isBye: false, isTBD: true }, lScoreKey, false, lSaved.scoreB, false)}
-            `;
-            lCol.appendChild(lCard);
-          }
-
-          losersRow.appendChild(lCol);
-        }
-
-        if (isDoubleLifeWinningLoser) {
-          const finalCol = document.createElement('div');
-          finalCol.className = 'w-64 flex-shrink-0 space-y-3';
-
-          const fHead = document.createElement('div');
-          fHead.className = 'text-center bg-emerald-900 text-white font-extrabold text-xs uppercase tracking-wider py-2 rounded-xl';
-          fHead.innerText = 'Championship Final';
-          finalCol.appendChild(fHead);
-
-          const fScoreKey = 'KO_DF_FINAL';
-          const fSaved = modeScorecardStore[fScoreKey] || { scoreA: '', scoreB: '' };
-          const fCard = document.createElement('div');
-          fCard.className = 'rounded-xl border-2 border-emerald-400 bg-white shadow-sm overflow-hidden';
-          fCard.innerHTML = `
-            <div class="bg-emerald-100 border-b border-emerald-300 px-2.5 py-1 flex items-center justify-between">
-              <span class="text-[10px] font-extrabold text-emerald-950 uppercase">Grand Championship</span>
-              <span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-700 text-white">Rink ${availableRinkSlots[0].green}${availableRinkSlots[0].rink}</span>
-            </div>
-            ${renderBracketSlotRowHTML({ mainLabel: 'Winners Final Winner', skipName: '', isBye: false, isTBD: true }, fScoreKey, true, fSaved.scoreA, false)}
-            ${renderBracketSlotRowHTML({ mainLabel: 'Second-Life Final Winner', skipName: '', isBye: false, isTBD: true }, fScoreKey, false, fSaved.scoreB, false)}
-          `;
-          finalCol.appendChild(fCard);
-          losersRow.appendChild(finalCol);
-        }
-
-        losersSection.appendChild(losersRow);
-        mainGridWrapper.appendChild(losersSection);
-      }
-
-      if (hasTBDTeams) {
-        const tbdBanner = document.createElement('div');
-        tbdBanner.className = 'p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900';
-        tbdBanner.innerText = 'Section qualifiers will populate once all section match results are entered.';
-        container.appendChild(tbdBanner);
-      }
-
-      container.appendChild(mainGridWrapper);
-
-      requestAnimationFrame(() => {
-        if (topScroll && topScrollInner) {
-          const contentWidth = mainGridWrapper.scrollWidth;
-          const clientWidth = container.clientWidth;
-          if (contentWidth > clientWidth + 2) {
-            topScroll.classList.remove('hidden');
-            topScrollInner.style.width = `${contentWidth}px`;
-          } else {
-            topScroll.classList.add('hidden');
-          }
-        }
-      });
+      return {
+        teams: qualifiers,
+        perSectionQualCount: Math.max(1, ...perSectionSpots),
+        totalQualifiers: targetTotalSpots
+      };
     }
 
-    function syncBracketScroll(source) {
-      const topScroll = document.getElementById('bracketTopScrollbar');
-      const bottomScroll = document.getElementById('bracketTreeContent');
-      if (!topScroll || !bottomScroll) return;
-
-      if (source === 'top') {
-        bottomScroll.scrollLeft = topScroll.scrollLeft;
-      } else if (source === 'bottom') {
-        topScroll.scrollLeft = bottomScroll.scrollLeft;
-      }
-    }
-
-    function updateKnockoutMatchScore(scoreKey, side, val) {
-      const cleanVal = String(val || '').replace(/[^0-9]/g, '');
-      if (!modeScorecardStore[scoreKey]) {
-        modeScorecardStore[scoreKey] = { scoreA: '', scoreB: '' };
-      }
-      if (side === 'A') modeScorecardStore[scoreKey].scoreA = cleanVal;
-      else modeScorecardStore[scoreKey].scoreB = cleanVal;
-
-      saveAppStateToLocalStorage();
-      renderKnockoutBracketView();
+    function getTeamPointsForTieBreak(teamLabel, matchNum) {
+      const mData = matchResultStore[teamLabel] && matchResultStore[teamLabel][matchNum];
+      if (!mData) return { outcome: '', ends: 0, ptsFor: 0, ptsAgainst: 0 };
+      return {
+        outcome: mData.outcome || '',
+        ends: parseInt(mData.ends, 10) || 0,
+        ptsFor: parseInt(mData.ptsFor, 10) || 0,
+        ptsAgainst: parseInt(mData.ptsAgainst, 10) || 0
+      };
     }
 
     function getSectionPlayStandingsBySection() {
       const { sections, teamScheduleMap } = generateSectionPlayScheduleData();
-      if (!sections || sections.length === 0) return [];
-
       let winPoints = 3;
       let drawPoints = 1;
       if (state.selectedMatchPoints === '4_2') {
@@ -5368,76 +5096,71 @@
       const priorityOrder = getActiveTieBreakOrder();
 
       return sections.map((sec, sIdx) => {
-        const realTeams = (sec.teams || []).filter(t => !t.isBye);
-        const sectionTeamCount = realTeams.length;
-        const entries = realTeams.map((team, idx) => {
-          const schedEntry = teamScheduleMap[team.label];
-          const games = schedEntry ? schedEntry.games : [];
-          const storeKeyPrefix = `SEC_SC_${team.label}`;
-          const teamStore = matchResultStore[storeKeyPrefix] || {};
+        const activeTeamsInSection = sec.teams.filter(t => !t.isBye);
+        const totalGamesPerTeam = Math.max(0, sec.teams.length - 1);
+        let allResultsEntered = activeTeamsInSection.length > 0;
 
+        const entries = activeTeamsInSection.map((team, tIdx) => {
+          const storeKey = `SEC_SC_${team.label}`;
+          const teamStore = matchResultStore[storeKey] || {};
+          const teamSched = teamScheduleMap[team.label] || { games: [] };
           let matchPts = 0;
           let wins = 0;
           let draws = 0;
           let losses = 0;
+          let endsWon = 0;
           let ptsFor = 0;
           let ptsAgainst = 0;
-          let endsWon = 0;
-          let gamesPlayedCount = 0;
           const resultsByOpponent = {};
 
-          games.forEach((g, gIdx) => {
-            const gameNum = gIdx + 1;
-            if (g.isBye) {
-              wins += 1;
-              matchPts += winPoints;
-              gamesPlayedCount += 1;
-              if (g.opponent) resultsByOpponent[g.opponent] = 'W';
-              return;
-            }
-            const mData = teamStore[gameNum];
-            if (!mData) return;
-
+          for (let g = 1; g <= totalGamesPerTeam; g++) {
+            const gameInfo = teamSched.games[g - 1];
+            const isByeGame = !!(gameInfo && gameInfo.isBye);
+            const oppLabel = gameInfo ? gameInfo.opponent : '';
+            const mData = teamStore[g] || {};
             const hasOutcome = !!(mData.outcome && mData.outcome.trim() !== '');
-            const hasPtsFor = (mData.ptsFor !== '' && mData.ptsFor !== undefined);
-            const hasPtsAgst = (mData.ptsAgainst !== '' && mData.ptsAgainst !== undefined);
-            const hasEnds = (mData.ends !== '' && mData.ends !== undefined);
+            const hasPtsFor = (mData.ptsFor !== undefined && String(mData.ptsFor).trim() !== '');
+            const hasPtsAgst = (mData.ptsAgainst !== undefined && String(mData.ptsAgainst).trim() !== '');
 
-            if (hasOutcome || hasPtsFor || hasPtsAgst || hasEnds) {
-              gamesPlayedCount += 1;
+            if (!isByeGame && (!hasOutcome || !hasPtsFor || !hasPtsAgst)) {
+              allResultsEntered = false;
             }
 
-            if (mData.outcome === 'W') {
+            const outcome = isByeGame ? 'W' : (mData.outcome || '');
+            const gEnds = isByeGame ? 0 : (parseInt(mData.ends, 10) || 0);
+            const gPtsFor = isByeGame ? 0 : (parseInt(mData.ptsFor, 10) || 0);
+            const gPtsAgst = isByeGame ? 0 : (parseInt(mData.ptsAgainst, 10) || 0);
+
+            if (outcome === 'W') {
               wins += 1;
               matchPts += winPoints;
-              if (g.opponent) resultsByOpponent[g.opponent] = 'W';
-            } else if (mData.outcome === 'D') {
+            } else if (outcome === 'D') {
               draws += 1;
               matchPts += drawPoints;
-              if (g.opponent) resultsByOpponent[g.opponent] = 'D';
-            } else if (mData.outcome === 'L') {
+            } else if (outcome === 'L') {
               losses += 1;
-              if (g.opponent) resultsByOpponent[g.opponent] = 'L';
             }
 
-            if (hasEnds) endsWon += parseInt(mData.ends, 10) || 0;
-            if (hasPtsFor) ptsFor += parseInt(mData.ptsFor, 10) || 0;
-            if (hasPtsAgst) ptsAgainst += parseInt(mData.ptsAgainst, 10) || 0;
-          });
+            endsWon += gEnds;
+            ptsFor += gPtsFor;
+            ptsAgainst += gPtsAgst;
 
-          const ptsDiff = ptsFor - ptsAgainst;
-          const allGamesEnteredForTeam = games.length > 0 && games.every((g, gIdx) => {
-            if (g.isBye) return true;
-            const mData = teamStore[gIdx + 1];
-            return !!(mData && mData.outcome && mData.outcome.trim() !== '');
-          });
+            if (oppLabel && !isByeGame) {
+              resultsByOpponent[oppLabel] = {
+                outcome,
+                ptsFor: gPtsFor,
+                ptsAgainst: gPtsAgst,
+                endsWon: gEnds
+              };
+            }
+          }
 
           return {
             team,
             sectionLetter: sec.sectionLetter,
             sectionIndex: sIdx,
-            sectionTeamCount,
-            originalIdx: idx,
+            sectionTeamCount: activeTeamsInSection.length,
+            originalIdx: tIdx,
             matchPts,
             wins,
             draws,
@@ -5445,17 +5168,12 @@
             endsWon,
             ptsFor,
             ptsAgainst,
-            ptsDiff,
-            gamesPlayedCount,
-            totalGamesCount: games.length,
-            allGamesEnteredForTeam,
+            ptsDiff: ptsFor - ptsAgainst,
             resultsByOpponent
           };
         });
 
-        const allResultsEntered = entries.length > 0 && entries.every(e => e.allGamesEnteredForTeam);
-
-        const rankedTeams = [...entries].sort((a, b) => {
+        entries.sort((a, b) => {
           const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true, entries);
           if (cmp !== 0) return cmp;
           return a.originalIdx - b.originalIdx;
@@ -5464,439 +5182,390 @@
         return {
           sectionLetter: sec.sectionLetter,
           sectionIndex: sIdx,
-          sectionTeamCount,
           allResultsEntered,
-          rankedTeams
+          rankedTeams: entries
         };
       });
     }
 
-    function compareSectionEntriesOnSingleCriterion(a, b, criterionId, isSectionPlay, poolEntries = []) {
-      if (criterionId === 'game_points') {
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.matchPts !== a.matchPts) return b.matchPts - a.matchPts;
-        return 0;
-      }
+    function getHeadToHeadComparisonScore(entryA, entryB) {
+      const recAtoB = entryA.resultsByOpponent && entryA.resultsByOpponent[entryB.team.label];
+      const recBtoA = entryB.resultsByOpponent && entryB.resultsByOpponent[entryA.team.label];
+      if (!recAtoB && !recBtoA) return 0;
 
-      if (criterionId === 'points_differential') {
-        if (b.ptsDiff !== a.ptsDiff) return b.ptsDiff - a.ptsDiff;
-        return 0;
-      }
+      if (recAtoB && recAtoB.outcome === 'W' && (!recBtoA || recBtoA.outcome !== 'W')) return -1;
+      if (recBtoA && recBtoA.outcome === 'W' && (!recAtoB || recAtoB.outcome !== 'W')) return 1;
 
-      if (criterionId === 'larger_section_bias') {
-        if (!isSectionPlay) return 0;
-        const sizeA = a.sectionTeamCount || 0;
-        const sizeB = b.sectionTeamCount || 0;
-        if (sizeB !== sizeA) return sizeB - sizeA;
-        return 0;
-      }
+      const diffA = (recAtoB ? recAtoB.ptsFor - recAtoB.ptsAgainst : 0);
+      const diffB = (recBtoA ? recBtoA.ptsFor - recBtoA.ptsAgainst : 0);
+      if (diffB !== diffA) return diffB - diffA;
 
-      if (criterionId === 'head_to_head_winner') {
-        if (!Array.isArray(poolEntries) || poolEntries.length < 2) return 0;
-        const tiedGroup = poolEntries.filter(candidate =>
-          candidate.wins === a.wins &&
-          candidate.matchPts === a.matchPts &&
-          candidate.ptsDiff === a.ptsDiff
-        );
-        if (tiedGroup.length < 2) return 0;
-
-        const allMetEachOther = tiedGroup.every(t1 =>
-          tiedGroup.every(t2 => {
-            if (t1.team.label === t2.team.label) return true;
-            return !!(t1.resultsByOpponent && t1.resultsByOpponent[t2.team.label]);
-          })
-        );
-        if (!allMetEachOther) return 0;
-
-        const h2hWinsA = tiedGroup.reduce((acc, other) => {
-          if (other.team.label === a.team.label) return acc;
-          return acc + (a.resultsByOpponent && a.resultsByOpponent[other.team.label] === 'W' ? 1 : 0);
-        }, 0);
-        const h2hWinsB = tiedGroup.reduce((acc, other) => {
-          if (other.team.label === b.team.label) return acc;
-          return acc + (b.resultsByOpponent && b.resultsByOpponent[other.team.label] === 'W' ? 1 : 0);
-        }, 0);
-
-        if (h2hWinsB !== h2hWinsA) return h2hWinsB - h2hWinsA;
-        return 0;
-      }
-
-      if (criterionId === 'winning_ends') {
-        if (b.endsWon !== a.endsWon) return b.endsWon - a.endsWon;
-        return 0;
-      }
-
-      if (criterionId === 'points_for') {
-        if (b.ptsFor !== a.ptsFor) return b.ptsFor - a.ptsFor;
-        return 0;
-      }
+      const pfA = (recAtoB ? recAtoB.ptsFor : 0);
+      const pfB = (recBtoA ? recBtoA.ptsFor : 0);
+      if (pfB !== pfA) return pfB - pfA;
 
       return 0;
     }
 
-    function compareEntriesByTieBreakOrder(a, b, priorityOrder, isSectionPlay, poolEntries = []) {
-      const order = normalizeTieBreakPriorityOrder(priorityOrder);
-      for (let i = 0; i < order.length; i++) {
-        const critId = order[i];
-        if (critId === 'one_end_play_off') {
-          return 0;
+    function allTiedTeamsHaveMetEachOther(tiedGroup) {
+      if (!Array.isArray(tiedGroup) || tiedGroup.length < 2) return false;
+      for (let i = 0; i < tiedGroup.length; i++) {
+        for (let j = i + 1; j < tiedGroup.length; j++) {
+          const a = tiedGroup[i];
+          const b = tiedGroup[j];
+          const metAtoB = !!(a.resultsByOpponent && a.resultsByOpponent[b.team.label] && a.resultsByOpponent[b.team.label].outcome);
+          const metBtoA = !!(b.resultsByOpponent && b.resultsByOpponent[a.team.label] && b.resultsByOpponent[a.team.label].outcome);
+          if (!metAtoB && !metBtoA) return false;
         }
-        const diff = compareSectionEntriesOnSingleCriterion(a, b, critId, isSectionPlay, poolEntries);
-        if (diff !== 0) return diff;
-      }
-      return 0;
-    }
-
-    function areSectionTeamsTiedOnAllCriteria(a, b, poolEntries = []) {
-      const order = getActiveTieBreakOrder();
-      for (let i = 0; i < order.length; i++) {
-        const critId = order[i];
-        if (critId === 'one_end_play_off') break;
-        const diff = compareSectionEntriesOnSingleCriterion(a, b, critId, true, poolEntries);
-        if (diff !== 0) return false;
       }
       return true;
     }
 
+    function compareEntriesByTieBreakOrder(a, b, priorityOrder, isSectionPlayContext = true, tiedPool = []) {
+      const order = normalizeTieBreakPriorityOrder(priorityOrder);
+      const allMet = allTiedTeamsHaveMetEachOther(tiedPool.length >= 2 ? tiedPool : [a, b]);
+
+      for (let idx = 0; idx < order.length; idx++) {
+        const criterion = order[idx];
+
+        if (criterion === 'game_points') {
+          if (b.wins !== a.wins) return b.wins - a.wins;
+          if (b.matchPts !== a.matchPts) return b.matchPts - a.matchPts;
+        } else if (criterion === 'points_differential') {
+          if (b.ptsDiff !== a.ptsDiff) return b.ptsDiff - a.ptsDiff;
+        } else if (criterion === 'larger_section_bias') {
+          if (isSectionPlayContext) {
+            const sizeA = a.sectionTeamCount || 0;
+            const sizeB = b.sectionTeamCount || 0;
+            if (sizeB !== sizeA) return sizeB - sizeA;
+          }
+        } else if (criterion === 'head_to_head_winner') {
+          if (allMet) {
+            const h2h = getHeadToHeadComparisonScore(a, b);
+            if (h2h !== 0) return h2h;
+          }
+        } else if (criterion === 'winning_ends') {
+          if (b.endsWon !== a.endsWon) return b.endsWon - a.endsWon;
+        } else if (criterion === 'points_for') {
+          if (b.ptsFor !== a.ptsFor) return b.ptsFor - a.ptsFor;
+        } else if (criterion === 'one_end_play_off') {
+          const playoffCmp = comparePlayoffPointsForTeams(a.team.label, b.team.label);
+          if (playoffCmp !== 0) return playoffCmp;
+        }
+      }
+
+      return 0;
+    }
+
+    function comparePlayoffPointsForTeams(labelA, labelB) {
+      let ptsA = 0;
+      let ptsB = 0;
+      Object.values(tieBreakPlayoffStore || {}).forEach(rec => {
+        if (!rec) return;
+        const pA = parseInt(rec.ptsA, 10);
+        const pB = parseInt(rec.ptsB, 10);
+        if (isNaN(pA) || isNaN(pB)) return;
+        if (rec.teamA === labelA && rec.teamB === labelB) {
+          ptsA += pA;
+          ptsB += pB;
+        } else if (rec.teamA === labelB && rec.teamB === labelA) {
+          ptsA += pB;
+          ptsB += pA;
+        }
+      });
+      if (ptsB !== ptsA) return ptsB - ptsA;
+      return 0;
+    }
+
+    function areSectionTeamsTiedOnAllCriteria(a, b, sectionPool = []) {
+      const order = getActiveTieBreakOrder();
+      const nonPlayoffCriteria = order.filter(c => c !== 'one_end_play_off');
+      return compareEntriesByTieBreakOrder(a, b, nonPlayoffCriteria, true, sectionPool) === 0;
+    }
+
     function getTriggeredSectionPlayTieBreaks() {
       const sectionsStandings = getSectionPlayStandingsBySection();
-      if (!sectionsStandings || sectionsStandings.length === 0) return [];
-
-      const {
-        perSectionSpots,
-        allSectionsComplete
-      } = getResolvedSectionQualifyingAllocations(sectionsStandings, []);
-
-      if (!allSectionsComplete) return [];
-
-      const triggered = [];
+      const { perSectionSpots } = getResolvedSectionQualifyingAllocations(sectionsStandings, []);
+      const tieBreaks = [];
 
       sectionsStandings.forEach((sec, sIdx) => {
         if (!sec.allResultsEntered) return;
         const ranked = sec.rankedTeams;
-        const qualCutoff = perSectionSpots[sIdx] || 0;
-        if (qualCutoff <= 0 || ranked.length <= qualCutoff) return;
+        const qualSpots = perSectionSpots[sIdx] || 1;
+        if (ranked.length <= qualSpots) return;
 
-        const boundaryIdx = qualCutoff - 1;
-        const boundaryTeam = ranked[boundaryIdx];
-        const nextTeam = ranked[qualCutoff];
-        if (!boundaryTeam || !nextTeam) return;
+        const cutoffIdx = qualSpots - 1;
+        const cutoffEntry = ranked[cutoffIdx];
+        const tiedGroup = ranked.filter(entry => areSectionTeamsTiedOnAllCriteria(entry, cutoffEntry, ranked));
 
-        if (!areSectionTeamsTiedOnAllCriteria(boundaryTeam, nextTeam, ranked)) return;
+        if (tiedGroup.length >= 2) {
+          const tiedIndexPositions = tiedGroup.map(g => ranked.findIndex(r => r.team.label === g.team.label) + 1);
+          const crossesQualBoundary = tiedIndexPositions.some(pos => pos <= qualSpots) &&
+                                      tiedIndexPositions.some(pos => pos > qualSpots);
 
-        const tiedGroup = ranked.filter(entry => areSectionTeamsTiedOnAllCriteria(entry, boundaryTeam, ranked));
-        if (tiedGroup.length < 2) return;
+          if (crossesQualBoundary) {
+            const tiedLabels = tiedGroup.map(g => g.team.label);
+            const matchPairs = [];
+            for (let i = 0; i < tiedLabels.length; i++) {
+              for (let j = i + 1; j < tiedLabels.length; j++) {
+                const pairKey = `${sec.sectionLetter}__${tiedLabels[i]}__vs__${tiedLabels[j]}`;
+                const saved = tieBreakPlayoffStore[pairKey] || { ptsA: '', ptsB: '' };
+                matchPairs.push({
+                  pairKey,
+                  teamA: tiedLabels[i],
+                  teamB: tiedLabels[j],
+                  ptsA: saved.ptsA !== undefined ? saved.ptsA : '',
+                  ptsB: saved.ptsB !== undefined ? saved.ptsB : ''
+                });
+              }
+            }
 
-        const firstTiedRankIndex = ranked.findIndex(entry => areSectionTeamsTiedOnAllCriteria(entry, boundaryTeam, ranked));
-        const spotsAvailableForTiedGroup = Math.max(1, qualCutoff - firstTiedRankIndex);
-
-        const tiedLabels = tiedGroup.map(g => g.team.label);
-        const playoffPairs = [];
-        for (let i = 0; i < tiedGroup.length; i++) {
-          for (let j = i + 1; j < tiedGroup.length; j++) {
-            playoffPairs.push({
-              pairIndex: playoffPairs.length,
-              teamA: tiedGroup[i].team,
-              teamB: tiedGroup[j].team
+            tieBreaks.push({
+              sectionLetter: sec.sectionLetter,
+              qualSpots,
+              tiedGroup,
+              tiedLabels,
+              tiedPositionsText: tiedIndexPositions.join(' & '),
+              metricSummary: `Wins: ${cutoffEntry.wins}, Pts Diff: ${cutoffEntry.ptsDiff >= 0 ? '+' + cutoffEntry.ptsDiff : cutoffEntry.ptsDiff}, Ends: ${cutoffEntry.endsWon}, Pts For: ${cutoffEntry.ptsFor}`,
+              matchPairs
             });
           }
         }
-
-        triggered.push({
-          sectionLetter: sec.sectionLetter,
-          tiedGroup,
-          tiedLabels,
-          spotsAvailableForTiedGroup,
-          playoffPairs
-        });
       });
 
-      return triggered;
+      return tieBreaks;
     }
 
-    function setTieBreakPlayoffScore(sectionLetter, pairIndex, side, val) {
+    function setTieBreakPlayoffScore(pairKey, side, val) {
       const cleanVal = String(val || '').replace(/[^0-9]/g, '');
-      const key = `SEC_TB_${sectionLetter}_P${pairIndex}`;
-      if (!tieBreakPlayoffStore[key]) {
-        tieBreakPlayoffStore[key] = { scoreA: '', scoreB: '' };
+      if (!tieBreakPlayoffStore[pairKey]) {
+        tieBreakPlayoffStore[pairKey] = { ptsA: '', ptsB: '' };
       }
-      if (side === 'A') tieBreakPlayoffStore[key].scoreA = cleanVal;
-      else tieBreakPlayoffStore[key].scoreB = cleanVal;
-
+      tieBreakPlayoffStore[pairKey][side] = cleanVal;
       saveAppStateToLocalStorage();
       renderTieBreakResultsView();
       if (state.selectedTournamentFormat === 'sectionKnockout') {
         renderSectionPlayView();
-        renderKnockoutBracketView();
+        if (state.viewMode === 'postSectionBracket') {
+          renderKnockoutBracketView();
+        }
       }
     }
 
-    function getRankedTiedTeamsAfterPlayoff(tbInfo) {
-      const playoffStats = {};
-      let anyPlayoffEntered = false;
-      let allPlayoffsComplete = tbInfo.playoffPairs.length > 0;
-
-      tbInfo.tiedGroup.forEach(entry => {
-        playoffStats[entry.team.label] = {
-          ...entry,
-          playoffWins: 0,
-          playoffPtsFor: 0,
-          playoffPtsAgainst: 0,
-          playoffPtsDiff: 0,
-          isQualified: false,
-          allPlayoffsComplete: false
-        };
+    function getRankedTiedTeamsAfterPlayoff(tieBreakInfo) {
+      const pointsMap = {};
+      const enteredMap = {};
+      tieBreakInfo.tiedLabels.forEach(lbl => {
+        pointsMap[lbl] = 0;
+        enteredMap[lbl] = false;
       });
 
-      tbInfo.playoffPairs.forEach((pair) => {
-        const key = `SEC_TB_${tbInfo.sectionLetter}_P${pair.pairIndex}`;
-        const saved = tieBreakPlayoffStore[key] || { scoreA: '', scoreB: '' };
-        const hasA = saved.scoreA !== '';
-        const hasB = saved.scoreB !== '';
-        if (hasA || hasB) anyPlayoffEntered = true;
+      let allPlayoffsComplete = tieBreakInfo.matchPairs.length > 0;
 
-        if (hasA && hasB) {
-          const pA = parseInt(saved.scoreA, 10) || 0;
-          const pB = parseInt(saved.scoreB, 10) || 0;
-          playoffStats[pair.teamA.label].playoffPtsFor += pA;
-          playoffStats[pair.teamA.label].playoffPtsAgainst += pB;
-          playoffStats[pair.teamB.label].playoffPtsFor += pB;
-          playoffStats[pair.teamB.label].playoffPtsAgainst += pA;
-
-          if (pA > pB) {
-            playoffStats[pair.teamA.label].playoffWins += 1;
-          } else if (pB > pA) {
-            playoffStats[pair.teamB.label].playoffWins += 1;
-          }
-        } else {
+      tieBreakInfo.matchPairs.forEach(mp => {
+        const stored = tieBreakPlayoffStore[mp.pairKey] || mp;
+        const hasA = stored.ptsA !== undefined && String(stored.ptsA).trim() !== '';
+        const hasB = stored.ptsB !== undefined && String(stored.ptsB).trim() !== '';
+        if (!hasA || !hasB) {
           allPlayoffsComplete = false;
+        }
+        const valA = parseInt(stored.ptsA, 10);
+        const valB = parseInt(stored.ptsB, 10);
+        if (!isNaN(valA) && !isNaN(valB)) {
+          pointsMap[mp.teamA] = (pointsMap[mp.teamA] || 0) + valA;
+          pointsMap[mp.teamB] = (pointsMap[mp.teamB] || 0) + valB;
+          enteredMap[mp.teamA] = true;
+          enteredMap[mp.teamB] = true;
         }
       });
 
-      const rankedList = Object.values(playoffStats).map(item => ({
-        ...item,
-        playoffPtsDiff: item.playoffPtsFor - item.playoffPtsAgainst,
-        allPlayoffsComplete
-      }));
-
-      rankedList.sort((a, b) => {
-        if (b.playoffWins !== a.playoffWins) return b.playoffWins - a.playoffWins;
-        if (b.playoffPtsDiff !== a.playoffPtsDiff) return b.playoffPtsDiff - a.playoffPtsDiff;
-        if (b.playoffPtsFor !== a.playoffPtsFor) return b.playoffPtsFor - a.playoffPtsFor;
+      const priorityOrder = getActiveTieBreakOrder();
+      const sortedTied = [...tieBreakInfo.tiedGroup].sort((a, b) => {
+        const pA = pointsMap[a.team.label] || 0;
+        const pB = pointsMap[b.team.label] || 0;
+        if (allPlayoffsComplete && pB !== pA) return pB - pA;
+        const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true, tieBreakInfo.tiedGroup);
+        if (cmp !== 0) return cmp;
+        if (pB !== pA) return pB - pA;
         return a.originalIdx - b.originalIdx;
       });
 
-      if (allPlayoffsComplete) {
-        rankedList.forEach((item, idx) => {
-          item.isQualified = idx < tbInfo.spotsAvailableForTiedGroup;
-        });
-      }
-
-      rankedList.anyPlayoffEntered = anyPlayoffEntered;
-      rankedList.allPlayoffsComplete = allPlayoffsComplete;
-      return rankedList;
-    }
-
-    function checkSectionPlayTieBreakWarning() {
-      if (state.selectedTournamentFormat !== 'sectionKnockout') {
-        activeTieBreakSignature = '';
-        closeTieBreakEndModal();
-        return;
-      }
-
-      const triggered = getTriggeredSectionPlayTieBreaks();
-      if (!triggered || triggered.length === 0) {
-        activeTieBreakSignature = '';
-        closeTieBreakEndModal();
-        return;
-      }
-
-      const signature = triggered
-        .map(t => `${t.sectionLetter}:${t.tiedLabels.join(',')}:${t.spotsAvailableForTiedGroup}`)
-        .join('|');
-
-      activeTieBreakSignature = signature;
-
-      if (signature === lastDismissedTieBreakSignature) {
-        return;
-      }
-
-      const messagesContainer = document.getElementById('tieBreakEndModalMessages');
-      if (messagesContainer) {
-        messagesContainer.innerHTML = '';
-        triggered.forEach((tb) => {
-          const teamsListStr = tb.tiedLabels.join(', ');
-          const msgP = document.createElement('p');
-          msgP.className = 'text-xs font-semibold text-orange-700 leading-relaxed';
-          msgP.innerText = `Section ${tb.sectionLetter}: ${teamsListStr} are tied for ${tb.spotsAvailableForTiedGroup} qualifying spot${tb.spotsAvailableForTiedGroup === 1 ? '' : 's'}. A 1 END TIE BREAK is NEEDED.`;
-          messagesContainer.appendChild(msgP);
-        });
-      }
-
-      const modal = document.getElementById('tieBreakEndModal');
-      if (modal) modal.classList.remove('hidden');
-    }
-
-    function openTieBreakResultsFromModal() {
-      if (activeTieBreakSignature) {
-        lastDismissedTieBreakSignature = activeTieBreakSignature;
-      }
-      closeTieBreakEndModal();
-      setScheduleView('tieBreakResults');
-    }
-
-    function closeTieBreakEndModal() {
-      const modal = document.getElementById('tieBreakEndModal');
-      if (modal) modal.classList.add('hidden');
+      return sortedTied.map((entry, idx) => ({
+        ...entry,
+        playoffPts: pointsMap[entry.team.label] || 0,
+        allPlayoffsComplete,
+        isQualified: allPlayoffsComplete && (idx < tieBreakInfo.qualSpots)
+      }));
     }
 
     function renderTieBreakResultsView() {
       const container = document.getElementById('tieBreakResultsContainer');
       if (!container) return;
-      container.innerHTML = '';
 
-      const triggered = getTriggeredSectionPlayTieBreaks();
+      const tieBreaks = getTriggeredSectionPlayTieBreaks();
 
-      if (!triggered || triggered.length === 0) {
+      if (tieBreaks.length === 0) {
         container.innerHTML = `
-          <div class="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm text-center space-y-2">
+          <div class="bg-white border border-slate-200/90 rounded-2xl p-6 text-center space-y-2 shadow-sm">
             <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 mb-1">
               <i class="ph-bold ph-check-circle text-xl"></i>
             </div>
-            <h3 class="text-sm font-extrabold text-slate-900">No Section Play Tie Breaks Needed</h3>
+            <h3 class="text-base font-extrabold text-slate-900">No 1-End Tie Breaks Required</h3>
             <p class="text-xs text-slate-500 max-w-md mx-auto">
-              1-End Tie Break play-off scorecards appear here automatically when Section Play results are entered and teams are tied for a qualifying spot after applying Wins, Points Differential, Section Size Bias, Head-to-Head, Winning Ends, and Points For.
+              All section qualification cutoffs are currently resolved or section results are still in progress. Enter Section Play scores in the Section Play Scorecard tab to evaluate qualification ties.
             </p>
           </div>
         `;
         return;
       }
 
-      const availableRinkSlots = getAvailablePriorityRinkSlots();
-      const rinkCount = Math.max(1, availableRinkSlots.length);
+      let cardsHTML = '';
+      tieBreaks.forEach(tb => {
+        const rankedTied = getRankedTiedTeamsAfterPlayoff(tb);
 
-      triggered.forEach((tb, tbIdx) => {
-        const rankedPlayoffTeams = getRankedTiedTeamsAfterPlayoff(tb);
-        const allComplete = rankedPlayoffTeams.allPlayoffsComplete;
-
-        let pairsHTML = '';
-        tb.playoffPairs.forEach((pair, pIdx) => {
-          const slot = availableRinkSlots[(tbIdx * tb.playoffPairs.length + pIdx) % rinkCount];
-          const key = `SEC_TB_${tb.sectionLetter}_P${pair.pairIndex}`;
-          const saved = tieBreakPlayoffStore[key] || { scoreA: '', scoreB: '' };
-
-          const idxA = parseTeamIndexFromLabel(pair.teamA.label);
-          const skipA = masterRoster[idxA] && masterRoster[idxA][0] ? masterRoster[idxA][0].trim().toUpperCase() : '';
-          const labelA = skipA ? `${pair.teamA.label} (${skipA})` : pair.teamA.label;
-
-          const idxB = parseTeamIndexFromLabel(pair.teamB.label);
-          const skipB = masterRoster[idxB] && masterRoster[idxB][0] ? masterRoster[idxB][0].trim().toUpperCase() : '';
-          const labelB = skipB ? `${pair.teamB.label} (${skipB})` : pair.teamB.label;
-
-          pairsHTML += `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center space-x-2">
-                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-orange-100 text-orange-900 border border-orange-300">
-                  1-End Play-Off ${pIdx + 1}
-                </span>
-                <span class="text-[11px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
-                  Green ${slot.green} Rink ${slot.rink}
-                </span>
+        let playoffInputsHTML = '';
+        tb.matchPairs.forEach(mp => {
+          const stored = tieBreakPlayoffStore[mp.pairKey] || mp;
+          const valA = stored.ptsA !== undefined ? stored.ptsA : '';
+          const valB = stored.ptsB !== undefined ? stored.ptsB : '';
+          playoffInputsHTML += `
+            <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex items-center space-x-2 text-xs font-extrabold text-slate-800">
+                <span class="px-2 py-0.5 rounded bg-bowls-900 text-white">${mp.teamA}</span>
+                <span class="text-slate-400">vs</span>
+                <span class="px-2 py-0.5 rounded bg-bowls-900 text-white">${mp.teamB}</span>
               </div>
-
-              <div class="flex flex-wrap items-center gap-2 text-xs">
-                <span class="font-extrabold text-slate-900">${labelA}</span>
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  value="${saved.scoreA || ''}"
-                  placeholder="0"
-                  oninput="setTieBreakPlayoffScore('${tb.sectionLetter}', ${pair.pairIndex}, 'A', this.value)"
-                  class="w-12 text-center bg-white border border-slate-300 focus:border-bowls-700 rounded-lg py-1 font-extrabold text-slate-900 outline-none"
-                />
-                <span class="font-black text-slate-400">vs</span>
-                <input
-                  type="text"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  value="${saved.scoreB || ''}"
-                  placeholder="0"
-                  oninput="setTieBreakPlayoffScore('${tb.sectionLetter}', ${pair.pairIndex}, 'B', this.value)"
-                  class="w-12 text-center bg-white border border-slate-300 focus:border-bowls-700 rounded-lg py-1 font-extrabold text-slate-900 outline-none"
-                />
-                <span class="font-extrabold text-slate-900">${labelB}</span>
+              <div class="flex items-center space-x-2 text-xs">
+                <label class="font-bold text-slate-600">${mp.teamA} 1-End Pts:</label>
+                <input type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${valA}" placeholder="0"
+                  oninput="setTieBreakPlayoffScore('${mp.pairKey}', 'ptsA', this.value)"
+                  class="w-14 text-center bg-white border border-slate-300 focus:border-bowls-700 rounded-lg py-1 font-extrabold text-slate-900 outline-none" />
+                <label class="font-bold text-slate-600">${mp.teamB} 1-End Pts:</label>
+                <input type="text" inputmode="numeric" pattern="[0-9]*"
+                  value="${valB}" placeholder="0"
+                  oninput="setTieBreakPlayoffScore('${mp.pairKey}', 'ptsB', this.value)"
+                  class="w-14 text-center bg-white border border-slate-300 focus:border-bowls-700 rounded-lg py-1 font-extrabold text-slate-900 outline-none" />
               </div>
             </div>
           `;
         });
 
         let standingsRowsHTML = '';
-        rankedPlayoffTeams.forEach((item, rIdx) => {
-          const tIdx = parseTeamIndexFromLabel(item.team.label);
-          const skipName = masterRoster[tIdx] && masterRoster[tIdx][0] ? masterRoster[tIdx][0].trim().toUpperCase() : '';
-          const teamDisplay = skipName ? `${item.team.label} (${skipName})` : item.team.label;
-
-          let statusBadge = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-600">Pending 1-End Result</span>`;
-          if (allComplete) {
-            statusBadge = item.isQualified
-              ? `<span class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">Qualified for Bracket</span>`
-              : `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300">Eliminated</span>`;
-          }
+        rankedTied.forEach((rt, idx) => {
+          const statusBadge = rt.allPlayoffsComplete
+            ? (rt.isQualified
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">QUALIFIES FOR KNOCKOUT</span>`
+                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">Eliminated</span>`)
+            : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-800 border border-orange-300">1-End Tie Break Pending</span>`;
 
           standingsRowsHTML += `
-            <tr class="${allComplete && item.isQualified ? 'bg-emerald-50/50' : 'bg-white'} border-b border-slate-100 last:border-b-0">
-              <td class="p-2 text-center font-extrabold text-slate-700">${rIdx + 1}</td>
-              <td class="p-2 font-extrabold text-slate-900">${teamDisplay}</td>
-              <td class="p-2 text-center font-bold text-slate-800">${item.playoffWins}</td>
-              <td class="p-2 text-center font-bold ${item.playoffPtsDiff >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${item.playoffPtsDiff > 0 ? `+${item.playoffPtsDiff}` : item.playoffPtsDiff}</td>
-              <td class="p-2 text-center font-semibold text-slate-700">${item.playoffPtsFor}</td>
-              <td class="p-2 text-right">${statusBadge}</td>
+            <tr class="${rt.isQualified ? 'bg-emerald-50/50' : 'bg-white'} border-b border-slate-100 last:border-b-0">
+              <td class="p-2.5 font-extrabold text-slate-800">${rt.team.label}</td>
+              <td class="p-2.5 text-center font-bold text-slate-700">${rt.wins}</td>
+              <td class="p-2.5 text-center font-bold text-slate-700">${rt.ptsDiff >= 0 ? '+' + rt.ptsDiff : rt.ptsDiff}</td>
+              <td class="p-2.5 text-center font-bold text-slate-700">${rt.endsWon}</td>
+              <td class="p-2.5 text-center font-bold text-slate-700">${rt.ptsFor}</td>
+              <td class="p-2.5 text-center font-extrabold text-orange-700">${rt.playoffPts}</td>
+              <td class="p-2.5 text-right">${statusBadge}</td>
             </tr>
           `;
         });
 
-        const card = document.createElement('div');
-        card.className = 'bg-white border border-orange-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4';
-        card.innerHTML = `
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div>
-              <h3 class="text-sm sm:text-base font-extrabold text-slate-900">
-                Section ${tb.sectionLetter} &mdash; A 1 END TIE BREAK is NEEDED
-              </h3>
-              <p class="text-xs font-semibold text-orange-700 mt-0.5">
-                Tied Teams: ${tb.tiedLabels.join(', ')} &bull; ${tb.spotsAvailableForTiedGroup} Qualifying Spot${tb.spotsAvailableForTiedGroup === 1 ? '' : 's'} Available
-              </p>
+        cardsHTML += `
+          <div class="bg-white border-2 border-orange-300 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-orange-100 pb-3">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-md bg-orange-600 text-white font-extrabold text-xs uppercase tracking-wide">
+                  Section ${tb.sectionLetter}
+                </span>
+                <h3 class="text-base font-extrabold text-slate-900 mt-1">
+                  1-End Tie Break Required (${tb.tiedLabels.join(' &amp; ')})
+                </h3>
+                <p class="text-xs text-slate-600 mt-0.5">
+                  Tied at positions ${tb.tiedPositionsText} for ${tb.qualSpots} qualifying spot${tb.qualSpots === 1 ? '' : 's'} (${tb.metricSummary}).
+                </p>
+              </div>
+              <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-300">
+                1-End Playoff
+              </span>
             </div>
-            <span class="text-xs font-extrabold px-3 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-300">
-              1-End Play-Off Scorecard
-            </span>
-          </div>
 
-          <div class="space-y-2.5">
-            ${pairsHTML}
-          </div>
+            <div class="space-y-2">
+              <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider">Enter 1-End Tie Break Points</div>
+              ${playoffInputsHTML}
+            </div>
 
-          <div class="rounded-xl border border-slate-200 overflow-hidden">
-            <table class="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr class="bg-slate-900 text-white font-bold text-[10px] uppercase">
-                  <th class="p-2 text-center w-12">Pos</th>
-                  <th class="p-2">Tied Team</th>
-                  <th class="p-2 text-center">1-End Wins</th>
-                  <th class="p-2 text-center">1-End Diff</th>
-                  <th class="p-2 text-center">1-End Pts</th>
-                  <th class="p-2 text-right">Qualification Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${standingsRowsHTML}
-              </tbody>
-            </table>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-900 text-white font-extrabold uppercase text-[10px] tracking-wider">
+                    <th class="p-2.5">Team</th>
+                    <th class="p-2.5 text-center">Wins</th>
+                    <th class="p-2.5 text-center">Pts Diff</th>
+                    <th class="p-2.5 text-center">Ends</th>
+                    <th class="p-2.5 text-center">Pts For</th>
+                    <th class="p-2.5 text-center">1-End Pts</th>
+                    <th class="p-2.5 text-right">Qualification Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${standingsRowsHTML}
+                </tbody>
+              </table>
+            </div>
           </div>
         `;
-        container.appendChild(card);
       });
+
+      container.innerHTML = `<div class="space-y-4">${cardsHTML}</div>`;
+    }
+
+    function checkSectionPlayTieBreakWarning() {
+      const modal = document.getElementById('tieBreakEndModal');
+      const messagesEl = document.getElementById('tieBreakEndModalMessages');
+      if (!modal || !messagesEl) return;
+
+      if (state.selectedTournamentFormat !== 'sectionKnockout') {
+        activeTieBreakSignature = '';
+        modal.classList.add('hidden');
+        return;
+      }
+
+      const tieBreaks = getTriggeredSectionPlayTieBreaks();
+      if (tieBreaks.length === 0) {
+        activeTieBreakSignature = '';
+        modal.classList.add('hidden');
+        return;
+      }
+
+      const signature = tieBreaks
+        .map(tb => `${tb.sectionLetter}:${tb.tiedLabels.join(',')}:${tb.metricSummary}`)
+        .join('|');
+
+      activeTieBreakSignature = signature;
+
+      if (signature === lastDismissedTieBreakSignature) {
+        modal.classList.add('hidden');
+        return;
+      }
+
+      messagesEl.innerHTML = tieBreaks.map(tb => `
+        <p class="text-xs font-semibold text-orange-600 leading-relaxed">
+          Section ${tb.sectionLetter} has tied teams (${tb.tiedLabels.join(' &amp; ')}) at positions ${tb.tiedPositionsText} after all tie-break criteria (${tb.metricSummary}). A 1-end tie break playoff is needed to decide who qualifies.
+        </p>
+      `).join('');
+
+      modal.classList.remove('hidden');
+    }
+
+    function openTieBreakResultsFromModal() {
+      if (activeTieBreakSignature) {
+        lastDismissedTieBreakSignature = activeTieBreakSignature;
+      }
+      const modal = document.getElementById('tieBreakEndModal');
+      if (modal) modal.classList.add('hidden');
+      setScheduleView('tieBreakResults');
     }
 
     function showSkipsMismatchModal() {
@@ -5919,408 +5588,707 @@
       if (modal) modal.classList.add('hidden');
     }
 
-    function checkSkipsBowlersMismatch() {
+    function checkBowlersSkipsMismatch() {
+      const iconBtn = document.getElementById('bowlersWarningIcon');
+      if (!iconBtn) return;
+
       let skipsCount = 0;
-      for (let r = 0; r < 160; r++) {
-        if (masterRoster[r] && masterRoster[r][0] && masterRoster[r][0].trim() !== '') {
+      for (let i = 0; i < 160; i++) {
+        const skipName = masterRoster[i] && masterRoster[i][0] ? masterRoster[i][0].trim() : '';
+        if (skipName !== '') {
           skipsCount++;
         }
       }
 
-      const warningIcon = document.getElementById('bowlersWarningIcon');
-      if (!warningIcon) return;
-
-      if (skipsCount > 0 && skipsCount !== state.totalBowlers) {
-        warningIcon.classList.remove('hidden');
+      if (skipsCount > 0 && state.totalBowlers !== skipsCount) {
+        iconBtn.classList.remove('hidden');
       } else {
-        warningIcon.classList.add('hidden');
-        closeSkipsMismatchModal();
+        iconBtn.classList.add('hidden');
       }
     }
 
-    function syncBalancingModeUI() {
-      const isSectionKnockout = (state.selectedTournamentFormat === 'sectionKnockout');
-      const byesLockedChip = document.getElementById('byesLockedChip');
+    function syncBracketScroll(source) {
+      const topBar = document.getElementById('bracketTopScrollbar');
+      const bottomBar = document.getElementById('bracketTreeContent');
+      if (!topBar || !bottomBar) return;
 
-      const labelOptimize = document.getElementById('labelOptimize');
-      const radioOptimize = document.getElementById('radioOptimize');
-      const textOptimizeTitle = document.getElementById('textOptimizeTitle');
-      const textOptimizeSubtitle = document.getElementById('textOptimizeSubtitle');
-
-      const labelByes = document.getElementById('labelByes');
-      const radioByes = document.getElementById('radioByes');
-      const textByesTitle = document.getElementById('textByesTitle');
-      const textByesSubtitle = document.getElementById('textByesSubtitle');
-      const textByesDisabledReason = document.getElementById('textByesDisabledReason');
-      const reasonText = document.getElementById('reasonText');
-
-      const badge = document.getElementById('activeModeBadge');
-
-      if (isSectionKnockout && state.balancingMode === 'optimizeTeamNumbers') {
-        state.balancingMode = 'byes';
+      if (source === 'top') {
+        bottomBar.scrollLeft = topBar.scrollLeft;
+      } else if (source === 'bottom') {
+        topBar.scrollLeft = bottomBar.scrollLeft;
       }
+    }
 
-      if (byesLockedChip) {
-        if (isSectionKnockout) {
-          byesLockedChip.classList.remove('hidden');
-          byesLockedChip.classList.add('inline-flex');
-        } else {
-          byesLockedChip.classList.add('hidden');
-          byesLockedChip.classList.remove('inline-flex');
-        }
+    function updateBracketTopScrollbarWidth() {
+      const topBar = document.getElementById('bracketTopScrollbar');
+      const topInner = document.getElementById('bracketTopScrollbarInner');
+      const bottomBar = document.getElementById('bracketTreeContent');
+      if (!topBar || !topInner || !bottomBar) return;
+
+      const contentWidth = bottomBar.scrollWidth;
+      const clientWidth = bottomBar.clientWidth;
+
+      if (contentWidth > clientWidth + 2) {
+        topBar.classList.remove('hidden');
+        topInner.style.width = `${contentWidth}px`;
+        topBar.scrollLeft = bottomBar.scrollLeft;
+      } else {
+        topBar.classList.add('hidden');
       }
+    }
 
-      if (isSectionKnockout) {
-        if (labelOptimize) {
-          labelOptimize.className = 'relative flex p-4 rounded-xl border-2 cursor-not-allowed opacity-50 bg-slate-100 border-slate-200 transition-all';
-        }
-        if (radioOptimize) {
-          radioOptimize.disabled = true;
-          radioOptimize.checked = false;
-        }
-        if (textOptimizeTitle) textOptimizeTitle.className = 'block text-sm font-bold text-slate-400';
-        if (textOptimizeSubtitle) textOptimizeSubtitle.className = 'block text-xs text-slate-400 mt-1';
+    function buildSingleEliminationTreeHTML(teamsList, titlePrefix = 'Main Bracket', lifeSys = 'singleLife') {
+      const totalTeams = Math.max(2, teamsList.length);
+      let bracketSize = 2;
+      while (bracketSize < totalTeams) bracketSize *= 2;
 
-        if (labelByes) {
-          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer bg-amber-50/70 border-amber-500 shadow-sm transition-all';
-        }
-        if (radioByes) {
-          radioByes.disabled = false;
-          radioByes.checked = true;
-        }
-        if (textByesTitle) textByesTitle.className = 'block text-sm font-bold text-slate-900';
-        if (textByesSubtitle) textByesSubtitle.className = 'block text-xs text-slate-600 mt-1';
-        if (textByesDisabledReason) {
-          textByesDisabledReason.classList.remove('hidden');
-          if (reasonText) {
-            reasonText.innerText = 'Standard Byes is automatically active for Section Play + Knockout Bracket so sections and qualifying spots stay balanced.';
+      const totalRounds = Math.ceil(Math.log2(bracketSize));
+      const seedOrder = getBracketSeedingOrderForSize(bracketSize);
+
+      const seededSlots = seedOrder.map(seedNum => {
+        const teamIdx = seedNum - 1;
+        return teamIdx < teamsList.length ? teamsList[teamIdx] : { label: 'BYE', isBye: true };
+      });
+
+      const isWinningLoserFinal = (lifeSys === 'doubleLife');
+      const getRoundTitle = (rIdx, numRounds) => {
+        const roundNum = rIdx + 1;
+        if (roundNum === numRounds) return isWinningLoserFinal ? 'Winners Final' : 'Grand Final';
+        if (roundNum === numRounds - 1) return 'Semi-Final';
+        if (roundNum === numRounds - 2) return 'Quarter-Final';
+        return `Round ${roundNum}`;
+      };
+
+      let roundsHTML = '';
+      let currentMatchCount = bracketSize / 2;
+
+      for (let r = 0; r < totalRounds; r++) {
+        const roundTitle = getRoundTitle(r, totalRounds);
+        let matchesHTML = '';
+
+        for (let m = 0; m < currentMatchCount; m++) {
+          const matchId = `R${r + 1}-M${m + 1}`;
+          let slotAText = `Winner ${r === 0 ? 'Slot ' + (m * 2 + 1) : 'R' + r + '-M' + (m * 2 + 1)}`;
+          let slotBText = `Winner ${r === 0 ? 'Slot ' + (m * 2 + 2) : 'R' + r + '-M' + (m * 2 + 2)}`;
+          let isSlotABye = false;
+          let isSlotBBye = false;
+
+          if (r === 0) {
+            const teamA = seededSlots[m * 2];
+            const teamB = seededSlots[m * 2 + 1];
+            isSlotABye = !!teamA.isBye;
+            isSlotBBye = !!teamB.isBye;
+            slotAText = isSlotABye ? 'BYE' : `${teamA.label}${teamA.seedLabel ? ' • ' + teamA.seedLabel : ''}`;
+            slotBText = isSlotBBye ? 'BYE' : `${teamB.label}${teamB.seedLabel ? ' • ' + teamB.seedLabel : ''}`;
           }
+
+          const aStyle = isSlotABye
+            ? 'bg-amber-50 text-amber-800 italic border-amber-200'
+            : 'bg-white text-slate-900 font-bold border-slate-200';
+          const bStyle = isSlotBBye
+            ? 'bg-amber-50 text-amber-800 italic border-amber-200'
+            : 'bg-white text-slate-900 font-bold border-slate-200';
+
+          matchesHTML += `
+            <div class="relative flex items-center my-2">
+              <div class="w-56 bg-slate-50 border border-slate-300 rounded-xl p-2.5 shadow-2xs space-y-1.5">
+                <div class="flex items-center justify-between text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+                  <span>${matchId}</span>
+                  <span>${isSlotABye || isSlotBBye ? 'Auto-Advance' : 'Knockout'}</span>
+                </div>
+                <div class="px-2.5 py-1.5 rounded-lg border text-xs truncate ${aStyle}">${slotAText}</div>
+                <div class="px-2.5 py-1.5 rounded-lg border text-xs truncate ${bStyle}">${slotBText}</div>
+              </div>
+              ${r < totalRounds - 1 ? `<div class="w-6 h-0.5 bg-slate-300"></div>` : ''}
+            </div>
+          `;
         }
+
+        roundsHTML += `
+          <div class="flex flex-col flex-shrink-0">
+            <div class="text-xs font-extrabold text-slate-700 uppercase tracking-wider bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-center mb-3">
+              ${roundTitle}
+            </div>
+            <div class="flex flex-col justify-around flex-1">
+              ${matchesHTML}
+            </div>
+          </div>
+        `;
+
+        currentMatchCount /= 2;
+      }
+
+      return `
+        <div class="space-y-2">
+          <div class="text-xs font-extrabold text-emerald-900 uppercase tracking-wider flex items-center space-x-1.5">
+            <i class="ph-bold ph-trophy text-emerald-700"></i>
+            <span>${titlePrefix}</span>
+          </div>
+          <div class="flex items-stretch space-x-2 min-w-max py-2">
+            ${roundsHTML}
+          </div>
+        </div>
+      `;
+    }
+
+    function buildDoubleLifePlateAndFinalHTML(teamsList, lifeSys = 'doubleLifePlate') {
+      const totalTeams = Math.max(2, teamsList.length);
+      let bracketSize = 2;
+      while (bracketSize < totalTeams) bracketSize *= 2;
+      const mainRounds = Math.ceil(Math.log2(bracketSize));
+      const plateRounds = Math.max(1, mainRounds - 1);
+
+      const isWinningLoserFinal = (lifeSys === 'doubleLife');
+      const secondaryTitle = isWinningLoserFinal
+        ? 'Life #2 / Repechage Bracket (Winning Losers)'
+        : 'Plate Bracket (First-Round / Early Losers)';
+      const secondaryBadge = isWinningLoserFinal
+        ? 'Repechage / Life #2'
+        : 'Plate Competition';
+      const finalRoundTitle = isWinningLoserFinal
+        ? 'Grand Final (Winners Final Winner vs Life #2 Winner)'
+        : 'Main Bracket Final';
+
+      let plateColsHTML = '';
+      let plateMatches = Math.max(1, bracketSize / 4);
+
+      for (let pr = 0; pr < plateRounds; pr++) {
+        let cardsHTML = '';
+        for (let pm = 0; pm < plateMatches; pm++) {
+          cardsHTML += `
+            <div class="w-56 bg-amber-50/60 border border-amber-300/80 rounded-xl p-2.5 my-2 shadow-2xs space-y-1.5">
+              <div class="flex items-center justify-between text-[10px] font-extrabold text-amber-800 uppercase tracking-wider">
+                <span>${isWinningLoserFinal ? 'L2' : 'PLT'}-R${pr + 1}-M${pm + 1}</span>
+                <span>${secondaryBadge}</span>
+              </div>
+              <div class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 text-xs font-semibold text-slate-700 truncate">
+                ${pr === 0 ? (isWinningLoserFinal ? 'Loser R1 Match ' + (pm * 2 + 1) : 'Plate Entrant ' + (pm * 2 + 1)) : 'Winner L-R' + pr + '-M' + (pm * 2 + 1)}
+              </div>
+              <div class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 text-xs font-semibold text-slate-700 truncate">
+                ${pr === 0 ? (isWinningLoserFinal ? 'Loser R1 Match ' + (pm * 2 + 2) : 'Plate Entrant ' + (pm * 2 + 2)) : 'Winner L-R' + pr + '-M' + (pm * 2 + 2)}
+              </div>
+            </div>
+          `;
+        }
+
+        plateColsHTML += `
+          <div class="flex flex-col flex-shrink-0">
+            <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wider bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-300 text-center mb-3">
+              ${isWinningLoserFinal ? 'Life #2 Round ' : 'Plate Round '}${pr + 1}
+            </div>
+            <div class="flex flex-col justify-around flex-1">
+              ${cardsHTML}
+            </div>
+          </div>
+        `;
+        plateMatches = Math.max(1, Math.floor(plateMatches / 2));
+      }
+
+      const finalBoxHTML = `
+        <div class="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center gap-4">
+          <div class="bg-emerald-50 border-2 border-emerald-500/50 rounded-xl p-3 w-64 shadow-xs space-y-1.5">
+            <div class="text-[10px] font-extrabold text-emerald-800 uppercase tracking-wider">${finalRoundTitle}</div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-white border border-emerald-200 text-xs font-bold text-slate-900 truncate">Main Bracket Champion</div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-white border border-amber-200 text-xs font-bold text-amber-900 truncate">${isWinningLoserFinal ? 'Life #2 Champion' : 'Plate Champion'}</div>
+          </div>
+          <div class="text-xs text-slate-600 max-w-md space-y-1">
+            <p class="font-bold text-slate-800">${isWinningLoserFinal ? 'Double Life (Winning Loser Returns to Final):' : 'Double Life (Losers Go to a Plate Round):'}</p>
+            <p>${isWinningLoserFinal
+              ? 'Teams that lose once stay alive in the Life #2 bracket and can return to contest the Grand Final.'
+              : 'Teams eliminated from the main knockout draw progress into the Plate bracket so every team enjoys a second-chance knockout run.'}</p>
+          </div>
+        </div>
+      `;
+
+      return `
+        <div class="mt-6 pt-5 border-t-2 border-dashed border-amber-300/80 space-y-2">
+          <div class="text-xs font-extrabold text-amber-900 uppercase tracking-wider flex items-center space-x-1.5">
+            <i class="ph-bold ph-arrows-counter-clockwise text-amber-700"></i>
+            <span>${secondaryTitle}</span>
+          </div>
+          <div class="flex items-stretch space-x-4 min-w-max py-2">
+            ${plateColsHTML}
+          </div>
+          ${finalBoxHTML}
+        </div>
+      `;
+    }
+
+    function renderKnockoutBracketView() {
+      const container = document.getElementById('bracketTreeContent');
+      const badge = document.getElementById('bracketSystemBadge');
+      const heading = document.getElementById('bracketTitleHeading');
+      if (!container) return;
+
+      container.innerHTML = '';
+
+      const isPostSection = (state.selectedTournamentFormat === 'sectionKnockout');
+      const lifeSys = state.selectedLifeSystem || 'singleLife';
+      const isDoubleLife = (lifeSys !== 'singleLife');
+
+      if (heading) {
+        if (isDoubleLife) {
+          heading.innerText = isPostSection
+            ? 'Post Section Play Knockout Brackets Double Life'
+            : 'Knockout Brackets Double Life';
+        } else {
+          heading.innerText = isPostSection
+            ? 'Post Section Play Knockout Brackets'
+            : 'Knockout Bracket Tree';
+        }
+      }
+
+      if (isPostSection) {
+        const postSectionData = getPostSectionQualifyingTeams();
+        const qualTeams = postSectionData.teams;
+        const transitionLabel = state.selectedSectionBracketTransition === 'seeded' ? 'Seeded Draw' : 'Random Draw';
+
         if (badge) {
-          badge.innerText = 'Standard Byes Active';
-          badge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
+          const lifeLabel = lifeSys === 'doubleLife'
+            ? 'Double Life (Final)'
+            : (lifeSys === 'doubleLifePlate' ? 'Double Life (Plate)' : 'Single Life');
+          badge.innerText = `Post-Section (${transitionLabel}) • ${lifeLabel} • ${postSectionData.totalQualifiers} Qualifiers`;
         }
+
+        if (qualTeams.length < 2) {
+          container.innerHTML = `<div class="p-6 text-center text-slate-400 italic">At least 2 qualifying teams are required to build the Post-Section Knockout Bracket.</div>`;
+          updateBracketTopScrollbarWidth();
+          return;
+        }
+
+        let html = buildSingleEliminationTreeHTML(qualTeams, `Post-Section Knockout Draw (${transitionLabel})`, lifeSys);
+        if (isDoubleLife) {
+          html += buildDoubleLifePlateAndFinalHTML(qualTeams, lifeSys);
+        }
+        container.innerHTML = html;
+        updateBracketTopScrollbarWidth();
         return;
       }
 
-      if (labelOptimize) {
-        labelOptimize.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all ' +
-          (state.balancingMode === 'optimizeTeamNumbers' ? 'bg-blue-50/60 border-blue-500 shadow-sm' : 'border-slate-200 bg-white');
-      }
-      if (radioOptimize) {
-        radioOptimize.disabled = false;
-        radioOptimize.checked = (state.balancingMode === 'optimizeTeamNumbers');
-      }
-      if (textOptimizeTitle) textOptimizeTitle.className = 'block text-sm font-bold text-slate-900';
-      if (textOptimizeSubtitle) textOptimizeSubtitle.className = 'block text-xs text-slate-500 mt-1';
-
-      if (labelByes) {
-        labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all ' +
-          (state.balancingMode === 'byes' ? 'bg-amber-50/70 border-amber-500 shadow-sm' : 'border-slate-200 bg-white');
-      }
-      if (radioByes) {
-        radioByes.disabled = false;
-        radioByes.checked = (state.balancingMode === 'byes');
-      }
-      if (textByesTitle) textByesTitle.className = 'block text-sm font-bold text-slate-900';
-      if (textByesSubtitle) textByesSubtitle.className = 'block text-xs text-slate-500 mt-1';
-      if (textByesDisabledReason) textByesDisabledReason.classList.add('hidden');
+      const distResult = calculateKnockoutTeamDistribution();
+      const koTeams = distResult.teams;
 
       if (badge) {
-        if (state.balancingMode === 'optimizeTeamNumbers') {
-          badge.innerText = 'Optimize Teams Active';
-          badge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-200';
+        if (lifeSys === 'doubleLife') {
+          badge.innerText = 'Double Life (Winning Loser Returns to Final)';
+        } else if (lifeSys === 'doubleLifePlate') {
+          badge.innerText = 'Double Life (Losers Go to a Plate Round)';
         } else {
-          badge.innerText = 'Standard Byes Active';
-          badge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
+          badge.innerText = 'Single Life Elimination';
         }
       }
+
+      if (koTeams.length < 2) {
+        container.innerHTML = `<div class="p-6 text-center text-slate-400 italic">At least 2 teams are required to build a Knockout Bracket.</div>`;
+        updateBracketTopScrollbarWidth();
+        return;
+      }
+
+      let html = buildSingleEliminationTreeHTML(koTeams, 'Main Knockout Bracket', lifeSys);
+      if (isDoubleLife) {
+        html += buildDoubleLifePlateAndFinalHTML(koTeams, lifeSys);
+      }
+      container.innerHTML = html;
+      updateBracketTopScrollbarWidth();
     }
 
     function syncTournamentFormatViewVisibility() {
       const tFormat = state.selectedTournamentFormat;
+      const isRoundRobin = (tFormat === 'roundRobin');
       const isKnockout = (tFormat === 'knockout');
       const isSectionKnockout = (tFormat === 'sectionKnockout');
-      const isRoundRobin = (tFormat === 'roundRobin');
+      const lifeSys = state.selectedLifeSystem || 'singleLife';
 
-      const lifeSysEl = document.getElementById('lifeSystemSelect');
-      const sSizeEl = document.getElementById('sectionSizeSelect');
-      const sQualEl = document.getElementById('sectionQualifyingSelect');
-      const transEl = document.getElementById('sectionBracketTransitionSelect');
-      const roundsEl = document.getElementById('roundsSelect');
-      const endsEl = document.getElementById('endsSelect');
-      const singlesRaceToEl = document.getElementById('singlesRaceToInput');
+      const roundsSelect = document.getElementById('roundsSelect');
+      if (roundsSelect) {
+        if (isKnockout || isSectionKnockout) {
+          roundsSelect.disabled = true;
+          roundsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+        } else {
+          roundsSelect.disabled = false;
+          roundsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+        }
+      }
 
-      const enabledInputClass = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-      const disabledInputClass = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-
-      if (singlesRaceToEl) {
+      const endsSelect = document.getElementById('endsSelect');
+      const singlesRaceToInput = document.getElementById('singlesRaceToInput');
+      if (endsSelect) {
         if (state.selectedFormat === 'singles') {
-          singlesRaceToEl.disabled = false;
-          singlesRaceToEl.className = enabledInputClass;
-          singlesRaceToEl.value = state.singlesRaceTo || 21;
+          endsSelect.disabled = true;
+          endsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
         } else {
-          singlesRaceToEl.disabled = true;
-          singlesRaceToEl.className = disabledInputClass;
+          endsSelect.disabled = false;
+          endsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
         }
       }
-
-      if (roundsEl) {
-        if (isRoundRobin) {
-          roundsEl.disabled = false;
-          roundsEl.className = enabledInputClass;
-          roundsEl.value = state.selectedRounds || 3;
-        } else {
-          roundsEl.disabled = true;
-          roundsEl.className = disabledInputClass;
-        }
-      }
-
-      if (endsEl) {
+      if (singlesRaceToInput) {
         if (state.selectedFormat === 'singles') {
-          endsEl.disabled = true;
-          endsEl.className = disabledInputClass;
+          singlesRaceToInput.disabled = false;
+          singlesRaceToInput.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
         } else {
-          endsEl.disabled = false;
-          endsEl.className = enabledInputClass;
-          endsEl.value = state.selectedEnds || 8;
+          singlesRaceToInput.disabled = true;
+          singlesRaceToInput.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
         }
       }
 
-      if (lifeSysEl) {
+      const lifeSelect = document.getElementById('lifeSystemSelect');
+      if (lifeSelect) {
         if (isRoundRobin) {
-          lifeSysEl.disabled = true;
-          lifeSysEl.className = disabledInputClass;
+          lifeSelect.disabled = true;
+          lifeSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
         } else {
-          lifeSysEl.disabled = false;
-          lifeSysEl.className = enabledInputClass;
-          lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
+          lifeSelect.disabled = false;
+          lifeSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
         }
       }
 
-      if (sSizeEl) {
+      const sectionSizeSelect = document.getElementById('sectionSizeSelect');
+      const sectionQualSelect = document.getElementById('sectionQualifyingSelect');
+      const sectionTransSelect = document.getElementById('sectionBracketTransitionSelect');
+
+      [sectionSizeSelect, sectionQualSelect, sectionTransSelect].forEach(sel => {
+        if (!sel) return;
         if (isSectionKnockout) {
-          sSizeEl.disabled = false;
-          sSizeEl.className = enabledInputClass;
-          sSizeEl.value = state.selectedSectionSize || 'bestMatch';
+          sel.disabled = false;
+          sel.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
         } else {
-          sSizeEl.disabled = true;
-          sSizeEl.className = disabledInputClass;
+          sel.disabled = true;
+          sel.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
         }
-      }
-
-      if (sQualEl) {
-        if (isSectionKnockout) {
-          sQualEl.disabled = false;
-          sQualEl.className = enabledInputClass;
-          sQualEl.value = state.selectedSectionQualifying || 'top2';
-        } else {
-          sQualEl.disabled = true;
-          sQualEl.className = disabledInputClass;
-        }
-      }
-
-      if (transEl) {
-        if (isSectionKnockout) {
-          transEl.disabled = false;
-          transEl.className = enabledInputClass;
-          transEl.value = state.selectedSectionBracketTransition || 'random';
-        } else {
-          transEl.disabled = true;
-          transEl.className = disabledInputClass;
-        }
-      }
-
-      const btnTabs = document.getElementById('viewTabsBtn');
-      const btnMatrix = document.getElementById('viewMatrixBtn');
-      const btnBracket = document.getElementById('viewBracketBtn');
-      const btnBracketScorecard = document.getElementById('viewBracketScorecardBtn');
-      const btnDoubleLifeBracket = document.getElementById('viewDoubleLifeBracketBtn');
-      const btnDoubleLifeWinningLoser = document.getElementById('viewDoubleLifeWinningLoserBtn');
-      const btnDoubleLifeScorecard = document.getElementById('viewDoubleLifeScorecardBtn');
-      const btnSectionPlay = document.getElementById('viewSectionPlayBtn');
-      const btnSectionPlayScorecard = document.getElementById('viewSectionPlayScorecardBtn');
-      const btnPostSectionBracket = document.getElementById('viewPostSectionBracketBtn');
-      const btnTieBreakResults = document.getElementById('viewTieBreakResultsBtn');
-
-      const allButtons = [
-        { el: btnTabs, mode: 'tabs' },
-        { el: btnMatrix, mode: 'matrix' },
-        { el: btnBracket, mode: 'bracket' },
-        { el: btnBracketScorecard, mode: 'bracketScorecard' },
-        { el: btnDoubleLifeBracket, mode: 'doubleLifeBracket' },
-        { el: btnDoubleLifeWinningLoser, mode: 'doubleLifeWinningLoser' },
-        { el: btnDoubleLifeScorecard, mode: 'doubleLifeScorecard' },
-        { el: btnSectionPlay, mode: 'sectionPlay' },
-        { el: btnSectionPlayScorecard, mode: 'sectionPlayScorecard' },
-        { el: btnPostSectionBracket, mode: 'postSectionBracket' },
-        { el: btnTieBreakResults, mode: 'tieBreakResults' }
-      ];
-
-      allButtons.forEach(({ el }) => {
-        if (!el) return;
-        el.classList.add('hidden');
-        el.classList.remove('bg-white', 'text-slate-900', 'shadow-xs', 'text-slate-600', 'hover:text-slate-900');
       });
 
-      let allowedModes = ['tabs', 'matrix'];
-      if (isKnockout) {
-        allowedModes = [
-          'bracket',
-          'bracketScorecard',
-          'doubleLifeBracket',
-          'doubleLifeWinningLoser',
-          'doubleLifeScorecard'
-        ];
-      } else if (isSectionKnockout) {
-        allowedModes = [
-          'sectionPlay',
-          'sectionPlayScorecard',
-          'postSectionBracket',
-          'tieBreakResults'
-        ];
+      const viewTabsBtn = document.getElementById('viewTabsBtn');
+      const viewMatrixBtn = document.getElementById('viewMatrixBtn');
+      const viewBracketBtn = document.getElementById('viewBracketBtn');
+      const viewBracketScorecardBtn = document.getElementById('viewBracketScorecardBtn');
+      const viewDoubleLifeBracketBtn = document.getElementById('viewDoubleLifeBracketBtn');
+      const viewDoubleLifeWinningLoserBtn = document.getElementById('viewDoubleLifeWinningLoserBtn');
+      const viewDoubleLifeScorecardBtn = document.getElementById('viewDoubleLifeScorecardBtn');
+      const viewSectionPlayBtn = document.getElementById('viewSectionPlayBtn');
+      const viewSectionPlayScorecardBtn = document.getElementById('viewSectionPlayScorecardBtn');
+      const viewPostSectionBracketBtn = document.getElementById('viewPostSectionBracketBtn');
+      const viewTieBreakResultsBtn = document.getElementById('viewTieBreakResultsBtn');
+
+      if (viewTabsBtn) {
+        viewTabsBtn.classList.toggle('hidden', !isRoundRobin);
+      }
+      if (viewMatrixBtn) {
+        viewMatrixBtn.classList.toggle('hidden', !isRoundRobin);
+      }
+      if (viewBracketBtn) {
+        viewBracketBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'singleLife'));
+      }
+      if (viewBracketScorecardBtn) {
+        viewBracketScorecardBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'singleLife'));
+      }
+      if (viewDoubleLifeBracketBtn) {
+        viewDoubleLifeBracketBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'doubleLifePlate'));
+      }
+      if (viewDoubleLifeWinningLoserBtn) {
+        viewDoubleLifeWinningLoserBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'doubleLife'));
+      }
+      if (viewDoubleLifeScorecardBtn) {
+        viewDoubleLifeScorecardBtn.classList.toggle('hidden', !(isKnockout && lifeSys !== 'singleLife'));
+      }
+      if (viewSectionPlayBtn) {
+        viewSectionPlayBtn.classList.toggle('hidden', !isSectionKnockout);
+      }
+      if (viewSectionPlayScorecardBtn) {
+        viewSectionPlayScorecardBtn.classList.toggle('hidden', !isSectionKnockout);
+      }
+      if (viewPostSectionBracketBtn) {
+        viewPostSectionBracketBtn.classList.toggle('hidden', !isSectionKnockout);
+      }
+      if (viewTieBreakResultsBtn) {
+        const hasTieBreaks = isSectionKnockout && getTriggeredSectionPlayTieBreaks().length > 0;
+        viewTieBreakResultsBtn.classList.toggle('hidden', !hasTieBreaks);
       }
 
-      if (!allowedModes.includes(state.viewMode)) {
-        state.viewMode = allowedModes[0];
-      }
-
-      allowedModes.forEach((m) => {
-        const item = allButtons.find(b => b.mode === m);
-        if (!item || !item.el) return;
-        item.el.classList.remove('hidden');
-        if (m === 'tieBreakResults') {
-          if (state.viewMode === 'tieBreakResults') {
-            item.el.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-600 text-white shadow-xs border border-orange-700';
-          } else {
-            item.el.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
+      if (isRoundRobin) {
+        if (state.viewMode !== 'tabs' && state.viewMode !== 'matrix') {
+          state.viewMode = 'tabs';
+        }
+      } else if (isKnockout) {
+        if (lifeSys === 'singleLife') {
+          if (state.viewMode !== 'bracket' && state.viewMode !== 'bracketScorecard') {
+            state.viewMode = 'bracket';
           }
-        } else if (state.viewMode === m) {
-          item.el.classList.add('bg-white', 'text-slate-900', 'shadow-xs');
+        } else if (lifeSys === 'doubleLife') {
+          if (state.viewMode !== 'doubleLifeWinningLoser' && state.viewMode !== 'doubleLifeScorecard') {
+            state.viewMode = 'doubleLifeWinningLoser';
+          }
         } else {
-          item.el.classList.add('text-slate-600', 'hover:text-slate-900');
+          if (state.viewMode !== 'doubleLifeBracket' && state.viewMode !== 'doubleLifeScorecard') {
+            state.viewMode = 'doubleLifeBracket';
+          }
         }
-      });
+      } else if (isSectionKnockout) {
+        if (
+          state.viewMode !== 'sectionPlay' &&
+          state.viewMode !== 'sectionPlayScorecard' &&
+          state.viewMode !== 'postSectionBracket' &&
+          state.viewMode !== 'tieBreakResults'
+        ) {
+          state.viewMode = 'sectionPlay';
+        }
+      }
 
-      const matchCardsEl = document.getElementById('matchCardsContainer');
+      const activeBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+      const inactiveBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+
+      if (viewTabsBtn) viewTabsBtn.className = state.viewMode === 'tabs' ? activeBtnClass : inactiveBtnClass;
+      if (viewMatrixBtn) viewMatrixBtn.className = state.viewMode === 'matrix' ? activeBtnClass : inactiveBtnClass;
+      if (viewBracketBtn) viewBracketBtn.className = state.viewMode === 'bracket' ? activeBtnClass : inactiveBtnClass;
+      if (viewBracketScorecardBtn) viewBracketScorecardBtn.className = state.viewMode === 'bracketScorecard' ? activeBtnClass : inactiveBtnClass;
+      if (viewDoubleLifeBracketBtn) viewDoubleLifeBracketBtn.className = state.viewMode === 'doubleLifeBracket' ? activeBtnClass : inactiveBtnClass;
+      if (viewDoubleLifeWinningLoserBtn) viewDoubleLifeWinningLoserBtn.className = state.viewMode === 'doubleLifeWinningLoser' ? activeBtnClass : inactiveBtnClass;
+      if (viewDoubleLifeScorecardBtn) viewDoubleLifeScorecardBtn.className = state.viewMode === 'doubleLifeScorecard' ? activeBtnClass : inactiveBtnClass;
+      if (viewSectionPlayBtn) viewSectionPlayBtn.className = state.viewMode === 'sectionPlay' ? activeBtnClass : inactiveBtnClass;
+      if (viewSectionPlayScorecardBtn) viewSectionPlayScorecardBtn.className = state.viewMode === 'sectionPlayScorecard' ? activeBtnClass : inactiveBtnClass;
+      if (viewPostSectionBracketBtn) viewPostSectionBracketBtn.className = state.viewMode === 'postSectionBracket' ? activeBtnClass : inactiveBtnClass;
+      if (viewTieBreakResultsBtn) {
+        viewTieBreakResultsBtn.className = state.viewMode === 'tieBreakResults'
+          ? 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-600 text-white shadow-xs border border-orange-700'
+          : 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
+      }
+
       const matrixEl = document.getElementById('fullScheduleMatrix');
+      const cardsEl = document.getElementById('matchCardsContainer');
       const bracketEl = document.getElementById('knockoutBracketContainer');
-      const sectionPlayEl = document.getElementById('sectionPlayContainer');
-      const sectionPlayScorecardsEl = document.getElementById('sectionPlayScorecardsContainer');
+      const sectionEl = document.getElementById('sectionPlayContainer');
+      const sectionScorecardsEl = document.getElementById('sectionPlayScorecardsContainer');
       const modeScorecardsEl = document.getElementById('modeScorecardsContainer');
       const tieBreakResultsEl = document.getElementById('tieBreakResultsContainer');
 
-      [matchCardsEl, matrixEl, bracketEl, sectionPlayEl, sectionPlayScorecardsEl, modeScorecardsEl, tieBreakResultsEl].forEach((el) => {
-        if (el) el.classList.add('hidden');
-      });
-
       if (isCurrentDrawUnresolved) {
+        if (matrixEl) matrixEl.classList.add('hidden');
+        if (cardsEl) cardsEl.classList.add('hidden');
+        if (bracketEl) bracketEl.classList.add('hidden');
+        if (sectionEl) sectionEl.classList.add('hidden');
+        if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+        if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+        if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
         renderUnresolvedDrawState();
         return;
       }
 
-      if (state.viewMode === 'matrix') {
-        if (matrixEl) matrixEl.classList.remove('hidden');
-        renderScheduleMatrix();
-      } else if (state.viewMode === 'bracket') {
-        if (bracketEl) bracketEl.classList.remove('hidden');
-        renderKnockoutBracketView('bracket');
-      } else if (state.viewMode === 'bracketScorecard') {
-        if (modeScorecardsEl) modeScorecardsEl.classList.remove('hidden');
-        renderKnockoutBracketScorecards('singleLife');
-      } else if (state.viewMode === 'doubleLifeBracket') {
-        if (bracketEl) bracketEl.classList.remove('hidden');
-        renderKnockoutBracketView('doubleLifeBracket');
-      } else if (state.viewMode === 'doubleLifeWinningLoser') {
-        if (bracketEl) bracketEl.classList.remove('hidden');
-        renderKnockoutBracketView('doubleLifeWinningLoser');
-      } else if (state.viewMode === 'doubleLifeScorecard') {
-        if (modeScorecardsEl) modeScorecardsEl.classList.remove('hidden');
-        renderKnockoutBracketScorecards('doubleLife');
-      } else if (state.viewMode === 'sectionPlay') {
-        if (sectionPlayEl) sectionPlayEl.classList.remove('hidden');
-        renderSectionPlayView();
-      } else if (state.viewMode === 'sectionPlayScorecard') {
-        if (sectionPlayScorecardsEl) sectionPlayScorecardsEl.classList.remove('hidden');
-        renderSectionPlayScorecards();
-      } else if (state.viewMode === 'postSectionBracket') {
-        if (bracketEl) bracketEl.classList.remove('hidden');
-        renderKnockoutBracketView('postSectionBracket');
-      } else if (state.viewMode === 'tieBreakResults') {
-        if (tieBreakResultsEl) tieBreakResultsEl.classList.remove('hidden');
-        renderTieBreakResultsView();
+      if (isRoundRobin) {
+        if (bracketEl) bracketEl.classList.add('hidden');
+        if (sectionEl) sectionEl.classList.add('hidden');
+        if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+        if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+        if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+        if (state.viewMode === 'matrix') {
+          if (matrixEl) matrixEl.classList.remove('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
+          renderScheduleMatrix();
+        } else {
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.remove('hidden');
+          renderMatchCards();
+        }
+      } else if (isKnockout) {
+        if (matrixEl) matrixEl.classList.add('hidden');
+        if (cardsEl) cardsEl.classList.add('hidden');
+        if (sectionEl) sectionEl.classList.add('hidden');
+        if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+        if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+
+        if (state.viewMode === 'bracketScorecard' || state.viewMode === 'doubleLifeScorecard') {
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.remove('hidden');
+          renderKnockoutBracketScorecards();
+        } else {
+          if (bracketEl) bracketEl.classList.remove('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          renderKnockoutBracketView();
+        }
+      } else if (isSectionKnockout) {
+        if (matrixEl) matrixEl.classList.add('hidden');
+        if (cardsEl) cardsEl.classList.add('hidden');
+
+        if (state.viewMode === 'postSectionBracket') {
+          if (sectionEl) sectionEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.remove('hidden');
+          renderKnockoutBracketView();
+        } else if (state.viewMode === 'sectionPlayScorecard') {
+          if (sectionEl) sectionEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.remove('hidden');
+          renderSectionPlayScorecards();
+        } else if (state.viewMode === 'tieBreakResults') {
+          if (sectionEl) sectionEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.remove('hidden');
+          renderTieBreakResultsView();
+        } else {
+          if (sectionEl) sectionEl.classList.remove('hidden');
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          renderSectionPlayView();
+        }
+      }
+    }
+
+    function syncBalancingModeUI() {
+      const labelOpt = document.getElementById('labelOptimize');
+      const labelByes = document.getElementById('labelByes');
+      const radioOpt = document.getElementById('radioOptimize');
+      const radioByes = document.getElementById('radioByes');
+      const textOptTitle = document.getElementById('textOptimizeTitle');
+      const textOptSub = document.getElementById('textOptimizeSubtitle');
+      const textByesTitle = document.getElementById('textByesTitle');
+      const textByesSub = document.getElementById('textByesSubtitle');
+      const reasonEl = document.getElementById('textByesDisabledReason');
+      const reasonTextEl = document.getElementById('reasonText');
+      const byesLockedChip = document.getElementById('byesLockedChip');
+      const badge = document.getElementById('activeModeBadge');
+
+      const isSectionKnockout = (state.selectedTournamentFormat === 'sectionKnockout');
+      if (isSectionKnockout && state.balancingMode !== 'byes') {
+        state.balancingMode = 'byes';
+      }
+
+      if (reasonEl) reasonEl.classList.add('hidden');
+      if (byesLockedChip) byesLockedChip.classList.add('hidden');
+
+      if (isSectionKnockout) {
+        if (byesLockedChip) byesLockedChip.classList.remove('hidden');
+        if (radioOpt) radioOpt.disabled = true;
+        if (radioByes) {
+          radioByes.disabled = false;
+          radioByes.checked = true;
+        }
+        if (labelOpt) {
+          labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-not-allowed transition-all bg-slate-100/70 border-slate-200 opacity-50';
+        }
+        if (textOptTitle) textOptTitle.className = 'block text-sm font-bold text-slate-400';
+        if (textOptSub) textOptSub.className = 'block text-xs text-slate-400 mt-1';
+
+        if (labelByes) {
+          labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/70 border-amber-500 shadow-sm';
+        }
+        if (textByesTitle) textByesTitle.className = 'block text-sm font-bold text-slate-900';
+        if (textByesSub) textByesSub.className = 'block text-xs text-slate-600 mt-1';
+        if (reasonEl && reasonTextEl) {
+          reasonTextEl.innerText = 'Section Play + Knockout requires Standard Byes to maintain balanced sections.';
+          reasonEl.classList.remove('hidden');
+        }
+        if (badge) {
+          badge.innerText = 'Standard Byes Active (Section Play)';
+          badge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
+        }
+        return;
+      }
+
+      if (radioOpt) radioOpt.disabled = false;
+      if (radioByes) radioByes.disabled = false;
+
+      if (state.balancingMode === 'byes') {
+        if (labelByes) labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-amber-50/70 border-amber-500 shadow-sm';
+        if (labelOpt) labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
+        if (radioByes) radioByes.checked = true;
+        if (radioOpt) radioOpt.checked = false;
+        if (textOptTitle) textOptTitle.className = 'block text-sm font-bold text-slate-900';
+        if (textOptSub) textOptSub.className = 'block text-xs text-slate-500 mt-1';
+        if (textByesTitle) textByesTitle.className = 'block text-sm font-bold text-slate-900';
+        if (textByesSub) textByesSub.className = 'block text-xs text-slate-500 mt-1';
+        if (badge) {
+          badge.innerText = 'Standard Byes Active';
+          badge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-amber-100 text-amber-800 border border-amber-200';
+        }
       } else {
-        if (matchCardsEl) matchCardsEl.classList.remove('hidden');
-        renderMatchCards();
+        if (labelOpt) labelOpt.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all bg-blue-50/60 border-blue-500 shadow-sm';
+        if (labelByes) labelByes.className = 'relative flex p-4 rounded-xl border-2 cursor-pointer transition-all border-slate-200 bg-white';
+        if (radioOpt) radioOpt.checked = true;
+        if (radioByes) radioByes.checked = false;
+        if (textOptTitle) textOptTitle.className = 'block text-sm font-bold text-slate-900';
+        if (textOptSub) textOptSub.className = 'block text-xs text-slate-500 mt-1';
+        if (textByesTitle) textByesTitle.className = 'block text-sm font-bold text-slate-900';
+        if (textByesSub) textByesSub.className = 'block text-xs text-slate-500 mt-1';
+        if (badge) {
+          badge.innerText = 'Optimize Teams Active';
+          badge.className = 'text-xs px-3 py-1 rounded-full font-bold bg-blue-100 text-blue-800 border border-blue-200';
+        }
       }
     }
 
     function updateUI() {
       syncBalancingModeUI();
-      checkSkipsBowlersMismatch();
-      renderMasterRosterTable();
 
-      const resolution = evaluateTournamentSetupRules();
-      currentDrawResolution = resolution;
-      isCurrentDrawUnresolved = !resolution.ok;
+      currentDrawResolution = evaluateTournamentSetupRules();
+      isCurrentDrawUnresolved = !currentDrawResolution.ok;
 
       const selectEl = document.getElementById('formatSelect');
-      const badgeEl = document.getElementById('bestFitBadge');
-      const textEl = document.getElementById('bestFitText');
-      const spec = FORMAT_SPECS[state.selectedFormat] || FORMAT_SPECS.threeBowlTriples;
-
-      if (state.isBestFitActive) {
-        if (selectEl && selectEl.value !== 'bestFit') selectEl.value = 'bestFit';
-        if (badgeEl && textEl) {
-          badgeEl.classList.remove('hidden');
-          textEl.innerText = isCurrentDrawUnresolved
-            ? 'Best Fit: Unresolved'
-            : `Best Fit: ${spec.name}`;
-        }
-      } else {
-        if (selectEl && selectEl.value !== state.selectedFormat) selectEl.value = state.selectedFormat;
-        if (badgeEl) badgeEl.classList.add('hidden');
+      if (selectEl) {
+        selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
       }
 
-      updateEstimatedMatchTime();
+      const bestFitBadge = document.getElementById('bestFitBadge');
+      const bestFitText = document.getElementById('bestFitText');
+      if (bestFitBadge && bestFitText) {
+        if (state.isBestFitActive) {
+          const specName = FORMAT_SPECS[state.selectedFormat]?.name || state.selectedFormat;
+          bestFitText.innerText = `Best Fit: ${specName}`;
+          bestFitBadge.classList.remove('hidden');
+        } else {
+          bestFitBadge.classList.add('hidden');
+        }
+      }
+
+      renderMasterRosterTable();
+
+      if (isCurrentDrawUnresolved) {
+        state.schedule = [];
+        updateEstimatedMatchTime();
+        syncTournamentRuleWarningModal(currentDrawResolution.warningText);
+        syncTournamentFormatViewVisibility();
+        checkBowlersSkipsMismatch();
+        saveAppStateToLocalStorage();
+        return;
+      }
 
       state.schedule = generateSchedule();
-
-      let combinedWarningText = '';
-      if (isCurrentDrawUnresolved && resolution.warningText) {
-        combinedWarningText = resolution.warningText;
-      } else if (state.selectedTournamentFormat === 'roundRobin' && roundRobinRinkOverflowWarningActive) {
-        combinedWarningText = 'There are not enough rinks for all the matches that need to be played in a round, therefore some teams will get a bye in a round and play in the next round. Consider reducing the number of bowlers or increasing the number of rinks.';
-      }
-      syncTournamentRuleWarningModal(combinedWarningText);
-
+      updateEstimatedMatchTime();
+      syncTournamentRuleWarningModal(
+        roundRobinRinkOverflowWarningActive
+          ? 'Insufficient rinks available for the scheduled matches in a round. Some matches or teams may be delayed or allocated a bye.'
+          : ''
+      );
       syncTournamentFormatViewVisibility();
-
+      checkBowlersSkipsMismatch();
       if (state.selectedTournamentFormat === 'sectionKnockout') {
         checkSectionPlayTieBreakWarning();
-      } else {
-        activeTieBreakSignature = '';
-        closeTieBreakEndModal();
       }
+      saveAppStateToLocalStorage();
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('resize', () => {
+      updateBracketTopScrollbarWidth();
+    });
+
+    function initApp() {
       const loaded = loadAppStateFromLocalStorage();
       if (!loaded) {
-        state = {
-          ...defaultState,
-          tieBreakPriorityOrder: normalizeTieBreakPriorityOrder(defaultState.tieBreakPriorityOrder),
-          tournamentName: getDefaultTournamentName()
-        };
+        state.tournamentName = getDefaultTournamentName();
         const titleInput = document.getElementById('tournamentNameInput');
         if (titleInput) titleInput.value = state.tournamentName;
       }
-
       renderPriorityGreensTable();
       renderTieBreakPriorityMenu();
       updateUI();
-      saveAppStateToLocalStorage();
-    });
+    }
+
+    window.onload = initApp;
   </script>
 </body>
 </html>
