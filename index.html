@@ -81,7 +81,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v177
+              v178
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -737,7 +737,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 177 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 178 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -827,7 +827,7 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v177';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v178';
 
     const FORMAT_SPECS = {
       singles: { name: 'Singles (1v1)', targetTeamSize: 1, bowlsPerPlayer: 4 },
@@ -1187,8 +1187,9 @@
       );
     }
 
+    // Returns max bowlers per team: 5 when Optimize Team Numbers is selected, 4 when Standard Byes is selected.
     function getMaxTeamBowlersCap() {
-      return isRoundRobinOptimizeBestFitSelected() ? 4 : 5;
+      return state.balancingMode === 'optimizeTeamNumbers' ? 5 : 4;
     }
 
     function isTeamBowlAndBowlerValid(formatKey, playerCount) {
@@ -1701,7 +1702,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 177,
+          version: 178,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2209,7 +2210,7 @@
       try {
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 177,
+          version: 178,
           exportDate: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -3252,7 +3253,7 @@
       let html = '<ul class="space-y-1 text-xs text-slate-700 font-medium mt-1 bg-white p-2.5 rounded-lg border border-slate-200/80 shadow-xs min-h-[175px] h-full flex flex-col justify-around">';
       const perPlayerBowls = bowlDist?.perPlayerBowls || [];
       for (let i = 0; i < playerCount; i++) {
-        const isExtraBowler = (playerCount === 5 && i === 4);
+        const isExtraBowler = (i >= 4);
         const posTitle = isExtraBowler ? 'Extra Bowler' : (POSITIONS[i % 4] || `Player ${i + 1}`);
         const customName = (!isExtraBowler && masterRoster[teamIdx]) ? masterRoster[teamIdx][i % 4]?.trim() : '';
         const playerLabel = customName
