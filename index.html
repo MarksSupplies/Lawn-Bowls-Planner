@@ -126,7 +126,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v183
+              v185
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -782,7 +782,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8 safe-bottom-bar">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 183 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 185 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -872,7 +872,7 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v183';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v185';
 
     // Thin state action helpers to keep future feature mutations decoupled from inline globals
     const appStateActions = {
@@ -2052,7 +2052,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 183,
+          version: 185,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2470,7 +2470,7 @@
         const normalized = normalizeLoadedState(rawSnapshot);
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 183,
+          version: 185,
           exportDate: new Date().toISOString(),
           state: normalized ? normalized.state : state,
           priorityGreens: normalized ? normalized.priorityGreens : priorityGreens,
@@ -3050,7 +3050,7 @@
 
       const fullSchedule = [];
 
-      if (!isRoundRobin) {
+      function buildStandardRoundSchedule() {
         for (let round = 1; round <= totalRounds; round++) {
           const rawPairs = [];
           let byeFixture = null;
@@ -3158,296 +3158,312 @@
         return fullSchedule;
       }
 
-      const activeTeamLabels = activeTeams.map(t => t.label);
-      const completedRoundsCount = {};
-      const unpairedByeCount = {};
-      const totalByeCount = {};
-      const lastUnpairedByeRoundByTeam = {};
-      activeTeamLabels.forEach(lbl => {
-        completedRoundsCount[lbl] = 0;
-        unpairedByeCount[lbl] = 0;
-        totalByeCount[lbl] = 0;
-        lastUnpairedByeRoundByTeam[lbl] = -Infinity;
-      });
-      let lastSelectedUnpairedByeTeam = null;
-
-      let retainedRinkByePriorityTeamLabels = new Set();
-      let previousRoundByeTeamLabels = new Set();
-
-      function scorePairOpponentPreference(teamA, teamB) {
-        const playedBefore = teamOpponentHistory[teamA.label].has(teamB.label) ||
-                             teamOpponentHistory[teamB.label].has(teamA.label);
-        const remA = Math.max(0, totalRounds - (completedRoundsCount[teamA.label] || 0));
-        const remB = Math.max(0, totalRounds - (completedRoundsCount[teamB.label] || 0));
-        return (playedBefore ? 10000 : 0) - ((remA + remB) * 50);
+      if (!isRoundRobin) {
+        return buildStandardRoundSchedule();
       }
 
-      function selectBestMatchupsForRound(teamsNeedingRound, priorityByeSet) {
-        const pool = [...teamsNeedingRound];
-        const chosenMatches = [];
-        const usedLabels = new Set();
+      function buildRoundRobinSchedule() {
+        const activeTeamLabels = activeTeams.map(t => t.label);
+        const completedRoundsCount = {};
+        const unpairedByeCount = {};
+        const totalByeCount = {};
+        const lastUnpairedByeRoundByTeam = {};
+        activeTeamLabels.forEach(lbl => {
+          completedRoundsCount[lbl] = 0;
+          unpairedByeCount[lbl] = 0;
+          totalByeCount[lbl] = 0;
+          lastUnpairedByeRoundByTeam[lbl] = -Infinity;
+        });
+        let lastSelectedUnpairedByeTeam = null;
 
-        function pickOpponentFor(anchorTeam, candidates) {
-          let bestIdx = -1;
-          let bestScore = Infinity;
-          for (let k = 0; k < candidates.length; k++) {
-            const cand = candidates[k];
-            if (usedLabels.has(cand.label) || cand.label === anchorTeam.label) continue;
-            const sc = scorePairOpponentPreference(anchorTeam, cand);
-            if (sc < bestScore) {
-              bestScore = sc;
-              bestIdx = k;
-            }
-          }
-          return bestIdx;
+        let retainedRinkByePriorityTeamLabels = new Set();
+        let previousRoundByeTeamLabels = new Set();
+
+        function scorePairOpponentPreference(teamA, teamB) {
+          const playedBefore = teamOpponentHistory[teamA.label].has(teamB.label) ||
+                               teamOpponentHistory[teamB.label].has(teamA.label);
+          const remA = Math.max(0, totalRounds - (completedRoundsCount[teamA.label] || 0));
+          const remB = Math.max(0, totalRounds - (completedRoundsCount[teamB.label] || 0));
+          return (playedBefore ? 10000 : 0) - ((remA + remB) * 50);
         }
 
-        const priorityAnchors = pool.filter(t => priorityByeSet.has(t.label));
-        const otherAnchors = pool.filter(t => !priorityByeSet.has(t.label));
-        const orderedAnchors = [...priorityAnchors, ...otherAnchors];
+        function selectBestMatchupsForRound(teamsNeedingRound, priorityByeSet) {
+          const pool = [...teamsNeedingRound];
+          const chosenMatches = [];
+          const usedLabels = new Set();
 
-        for (let i = 0; i < orderedAnchors.length; i++) {
-          const teamA = orderedAnchors[i];
-          if (usedLabels.has(teamA.label)) continue;
+          function pickOpponentFor(anchorTeam, candidates) {
+            let bestIdx = -1;
+            let bestScore = Infinity;
+            for (let k = 0; k < candidates.length; k++) {
+              const cand = candidates[k];
+              if (usedLabels.has(cand.label) || cand.label === anchorTeam.label) continue;
+              const sc = scorePairOpponentPreference(anchorTeam, cand);
+              if (sc < bestScore) {
+                bestScore = sc;
+                bestIdx = k;
+              }
+            }
+            return bestIdx;
+          }
 
-          const oppIdx = pickOpponentFor(teamA, pool);
-          if (oppIdx !== -1) {
-            const teamB = pool[oppIdx];
-            usedLabels.add(teamA.label);
-            usedLabels.add(teamB.label);
-            const isPriorityMatch = priorityByeSet.has(teamA.label) || priorityByeSet.has(teamB.label);
-            chosenMatches.push({
-              teamA,
-              teamB,
-              isPriorityMatch
+          const priorityAnchors = pool.filter(t => priorityByeSet.has(t.label));
+          const otherAnchors = pool.filter(t => !priorityByeSet.has(t.label));
+          const orderedAnchors = [...priorityAnchors, ...otherAnchors];
+
+          for (let i = 0; i < orderedAnchors.length; i++) {
+            const teamA = orderedAnchors[i];
+            if (usedLabels.has(teamA.label)) continue;
+
+            const oppIdx = pickOpponentFor(teamA, pool);
+            if (oppIdx !== -1) {
+              const teamB = pool[oppIdx];
+              usedLabels.add(teamA.label);
+              usedLabels.add(teamB.label);
+              const isPriorityMatch = priorityByeSet.has(teamA.label) || priorityByeSet.has(teamB.label);
+              chosenMatches.push({
+                teamA,
+                teamB,
+                isPriorityMatch
+              });
+            }
+          }
+
+          return chosenMatches;
+        }
+
+        function pickTeamForUnpairedBye(candidates, roundNum) {
+          if (!candidates || candidates.length === 0) return null;
+
+          const nonRepeatingPool = candidates.filter(c => c.label !== lastSelectedUnpairedByeTeam);
+          const pool = nonRepeatingPool.length > 0 ? nonRepeatingPool : candidates;
+
+          const sorted = [...pool].sort((a, b) => {
+            const countDiff = (unpairedByeCount[a.label] || 0) - (unpairedByeCount[b.label] || 0);
+            if (countDiff !== 0) return countDiff;
+            const totalDiff = (totalByeCount[a.label] || 0) - (totalByeCount[b.label] || 0);
+            if (totalDiff !== 0) return totalDiff;
+            const aRetained = retainedRinkByePriorityTeamLabels.has(a.label) ? 1 : 0;
+            const bRetained = retainedRinkByePriorityTeamLabels.has(b.label) ? 1 : 0;
+            if (aRetained !== bRetained) return aRetained - bRetained;
+            const aHadByeLast = previousRoundByeTeamLabels.has(a.label) ? 1 : 0;
+            const bHadByeLast = previousRoundByeTeamLabels.has(b.label) ? 1 : 0;
+            if (aHadByeLast !== bHadByeLast) return aHadByeLast - bHadByeLast;
+            const lastRoundDiff = (lastUnpairedByeRoundByTeam[a.label] ?? -Infinity) - (lastUnpairedByeRoundByTeam[b.label] ?? -Infinity);
+            if (lastRoundDiff !== 0) return lastRoundDiff;
+            return activeTeamLabels.indexOf(a.label) - activeTeamLabels.indexOf(b.label);
+          });
+          const chosen = sorted[0];
+          lastSelectedUnpairedByeTeam = chosen.label;
+          unpairedByeCount[chosen.label] = (unpairedByeCount[chosen.label] || 0) + 1;
+          totalByeCount[chosen.label] = (totalByeCount[chosen.label] || 0) + 1;
+          lastUnpairedByeRoundByTeam[chosen.label] = roundNum;
+          return chosen;
+        }
+
+        let roundIndex = 1;
+        const maxSafetyIterations = Math.max(totalRounds * 6, totalRounds + 40);
+
+        while (activeTeamLabels.some(lbl => completedRoundsCount[lbl] < totalRounds) && roundIndex <= maxSafetyIterations) {
+          const teamsNeedingRound = activeTeams.filter(t => completedRoundsCount[t.label] < totalRounds);
+          if (teamsNeedingRound.length === 0) break;
+
+          const priorityByeSetForRound = new Set([...previousRoundByeTeamLabels, ...retainedRinkByePriorityTeamLabels]);
+          const preselectedUnpairedByeTeam = (teamsNeedingRound.length % 2 === 1)
+            ? pickTeamForUnpairedBye(teamsNeedingRound, roundIndex)
+            : null;
+          const teamsToPairForRound = preselectedUnpairedByeTeam
+            ? teamsNeedingRound.filter(t => t.label !== preselectedUnpairedByeTeam.label)
+            : teamsNeedingRound;
+          const roundMatchups = selectBestMatchupsForRound(teamsToPairForRound, priorityByeSetForRound);
+
+          const pairedTeamLabels = new Set();
+          roundMatchups.forEach(m => {
+            pairedTeamLabels.add(m.teamA.label);
+            pairedTeamLabels.add(m.teamB.label);
+          });
+          const unmatchedTeams = teamsToPairForRound.filter(t => !pairedTeamLabels.has(t.label));
+
+          const exceedsRinkCapacity = roundMatchups.length > totalAvailableRinks;
+          if (exceedsRinkCapacity) {
+            roundRobinRinkOverflowWarningActive = true;
+          }
+
+          const sortedMatchups = [...roundMatchups].sort((a, b) => {
+            if (a.isPriorityMatch !== b.isPriorityMatch) {
+              return a.isPriorityMatch ? -1 : 1;
+            }
+            return 0;
+          });
+
+          const rinkPlayingMatchups = exceedsRinkCapacity
+            ? sortedMatchups.slice(0, totalAvailableRinks)
+            : sortedMatchups;
+          const overflowMatchups = exceedsRinkCapacity
+            ? sortedMatchups.slice(totalAvailableRinks)
+            : [];
+
+          const assignedRinkIndices = new Set();
+          const roundFixtures = [];
+          const currentRoundByeLabels = new Set();
+
+          function allocateRoundRobinGreenAndRinks(matchList) {
+            const activeRoundGreens = selectActiveGreensForRoundRobin(matchList.length);
+            const activeRoundGreenSet = new Set(activeRoundGreens);
+            const targetMatchesByGreen = computeTargetCountsPerGreen(matchList.length, activeRoundGreens);
+            const assignedCountByGreen = {};
+            activeRoundGreens.forEach(g => { assignedCountByGreen[g] = 0; });
+
+            for (let mIdx = 0; mIdx < matchList.length; mIdx++) {
+              const { teamA, teamB } = matchList[mIdx];
+
+              let bestSlotIndex = -1;
+              let bestPenalty = Infinity;
+
+              for (let slotIdx = 0; slotIdx < availableRinkSlots.length; slotIdx++) {
+                if (assignedRinkIndices.has(slotIdx)) continue;
+
+                const slot = availableRinkSlots[slotIdx];
+                if (activeRoundGreenSet.size > 0 && !activeRoundGreenSet.has(slot.green)) {
+                  continue;
+                }
+
+                const rinkKey = `G${slot.green}-R${slot.rink}`;
+                const greenKey = `${slot.green}`;
+
+                const rinkVisitsA = teamRinkUsageHistory[teamA.label][rinkKey] || 0;
+                const rinkVisitsB = teamRinkUsageHistory[teamB.label][rinkKey] || 0;
+                const sameRinkPenalty = ((rinkVisitsA > 0 ? 10000 + rinkVisitsA * 1000 : 0) +
+                                        (rinkVisitsB > 0 ? 10000 + rinkVisitsB * 1000 : 0));
+
+                let multiGreenBalancePenalty = 0;
+                if (activeRoundGreens.length > 1) {
+                  const currentInGreen = assignedCountByGreen[greenKey] || 0;
+                  const targetInGreen = targetMatchesByGreen[greenKey] || 0;
+                  const isOverTarget = currentInGreen >= targetInGreen;
+                  multiGreenBalancePenalty += (isOverTarget ? 2500 : 0) + (currentInGreen * 250);
+
+                  const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
+                  const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
+                  multiGreenBalancePenalty += (greenVisitsA * 40) + (greenVisitsB * 40);
+                } else if (hasMultipleGreens) {
+                  const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
+                  const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
+                  multiGreenBalancePenalty += (greenVisitsA * 100) + (greenVisitsB * 100);
+                }
+
+                const priorityOrderPenalty = slotIdx * 0.01;
+                const totalPenalty = sameRinkPenalty + multiGreenBalancePenalty + priorityOrderPenalty;
+                if (totalPenalty < bestPenalty) {
+                  bestPenalty = totalPenalty;
+                  bestSlotIndex = slotIdx;
+                }
+              }
+
+              if (bestSlotIndex === -1) {
+                bestSlotIndex = availableRinkSlots.findIndex(
+                  (s, idx) => !assignedRinkIndices.has(idx) && activeRoundGreenSet.has(s.green)
+                );
+                if (bestSlotIndex === -1) {
+                  bestSlotIndex = availableRinkSlots.findIndex((_, idx) => !assignedRinkIndices.has(idx));
+                }
+                if (bestSlotIndex === -1) {
+                  bestSlotIndex = mIdx % availableRinkSlots.length;
+                }
+              }
+
+              const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 'A', rink: 1 };
+              assignedRinkIndices.add(bestSlotIndex);
+              assignedCountByGreen[chosenSlot.green] = (assignedCountByGreen[chosenSlot.green] || 0) + 1;
+
+              const rinkKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
+              const greenKey = `${chosenSlot.green}`;
+
+              teamRinkUsageHistory[teamA.label][rinkKey] = (teamRinkUsageHistory[teamA.label][rinkKey] || 0) + 1;
+              teamRinkUsageHistory[teamB.label][rinkKey] = (teamRinkUsageHistory[teamB.label][rinkKey] || 0) + 1;
+              teamGreenUsageHistory[teamA.label][greenKey] = (teamGreenUsageHistory[teamA.label][greenKey] || 0) + 1;
+              teamGreenUsageHistory[teamB.label][greenKey] = (teamGreenUsageHistory[teamB.label][greenKey] || 0) + 1;
+
+              teamOpponentHistory[teamA.label].add(teamB.label);
+              teamOpponentHistory[teamB.label].add(teamA.label);
+
+              completedRoundsCount[teamA.label] = (completedRoundsCount[teamA.label] || 0) + 1;
+              completedRoundsCount[teamB.label] = (completedRoundsCount[teamB.label] || 0) + 1;
+
+              retainedRinkByePriorityTeamLabels.delete(teamA.label);
+              retainedRinkByePriorityTeamLabels.delete(teamB.label);
+
+              const distA = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamA.playerCount);
+              const distB = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamB.playerCount);
+
+              roundFixtures.push({
+                round: roundIndex,
+                greenNumber: chosenSlot.green,
+                rinkNumber: chosenSlot.rink,
+                teamA: { ...teamA, bowlDist: distA },
+                teamB: { ...teamB, bowlDist: distB },
+                isBye: false,
+                note: `${format.targetTeamSize * format.bowlsPerPlayer} total bowls per team • Equalized across players (max 4 bowls/player).`
+              });
+            }
+          }
+
+          allocateRoundRobinGreenAndRinks(rinkPlayingMatchups);
+
+          function appendRoundRobinByesForRound() {
+            overflowMatchups.forEach(({ teamA, teamB }) => {
+              [teamA, teamB].forEach(remTeam => {
+                if (completedRoundsCount[remTeam.label] >= totalRounds) return;
+                currentRoundByeLabels.add(remTeam.label);
+                retainedRinkByePriorityTeamLabels.add(remTeam.label);
+                totalByeCount[remTeam.label] = (totalByeCount[remTeam.label] || 0) + 1;
+                const distTeam = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, remTeam.playerCount);
+                roundFixtures.push({
+                  round: roundIndex,
+                  greenNumber: 0,
+                  rinkNumber: 0,
+                  teamA: { ...remTeam, bowlDist: distTeam },
+                  teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '', isBye: true },
+                  isBye: true,
+                  isRinkShortageBye: true,
+                  note: `${remTeam.label} (${remTeam.playerCount} Bowlers) allocated a bye in Round ${roundIndex} due to rink availability.`
+                });
+              });
             });
-          }
-        }
 
-        return chosenMatches;
-      }
-
-      function pickTeamForUnpairedBye(candidates, roundNum) {
-        if (!candidates || candidates.length === 0) return null;
-
-        const nonRepeatingPool = candidates.filter(c => c.label !== lastSelectedUnpairedByeTeam);
-        const pool = nonRepeatingPool.length > 0 ? nonRepeatingPool : candidates;
-
-        const sorted = [...pool].sort((a, b) => {
-          const countDiff = (unpairedByeCount[a.label] || 0) - (unpairedByeCount[b.label] || 0);
-          if (countDiff !== 0) return countDiff;
-          const totalDiff = (totalByeCount[a.label] || 0) - (totalByeCount[b.label] || 0);
-          if (totalDiff !== 0) return totalDiff;
-          const aRetained = retainedRinkByePriorityTeamLabels.has(a.label) ? 1 : 0;
-          const bRetained = retainedRinkByePriorityTeamLabels.has(b.label) ? 1 : 0;
-          if (aRetained !== bRetained) return aRetained - bRetained;
-          const aHadByeLast = previousRoundByeTeamLabels.has(a.label) ? 1 : 0;
-          const bHadByeLast = previousRoundByeTeamLabels.has(b.label) ? 1 : 0;
-          if (aHadByeLast !== bHadByeLast) return aHadByeLast - bHadByeLast;
-          const lastRoundDiff = (lastUnpairedByeRoundByTeam[a.label] ?? -Infinity) - (lastUnpairedByeRoundByTeam[b.label] ?? -Infinity);
-          if (lastRoundDiff !== 0) return lastRoundDiff;
-          return activeTeamLabels.indexOf(a.label) - activeTeamLabels.indexOf(b.label);
-        });
-        const chosen = sorted[0];
-        lastSelectedUnpairedByeTeam = chosen.label;
-        unpairedByeCount[chosen.label] = (unpairedByeCount[chosen.label] || 0) + 1;
-        totalByeCount[chosen.label] = (totalByeCount[chosen.label] || 0) + 1;
-        lastUnpairedByeRoundByTeam[chosen.label] = roundNum;
-        return chosen;
-      }
-
-      let roundIndex = 1;
-      const maxSafetyIterations = Math.max(totalRounds * 6, totalRounds + 40);
-
-      while (activeTeamLabels.some(lbl => completedRoundsCount[lbl] < totalRounds) && roundIndex <= maxSafetyIterations) {
-        const teamsNeedingRound = activeTeams.filter(t => completedRoundsCount[t.label] < totalRounds);
-        if (teamsNeedingRound.length === 0) break;
-
-        const priorityByeSetForRound = new Set([...previousRoundByeTeamLabels, ...retainedRinkByePriorityTeamLabels]);
-        const preselectedUnpairedByeTeam = (teamsNeedingRound.length % 2 === 1)
-          ? pickTeamForUnpairedBye(teamsNeedingRound, roundIndex)
-          : null;
-        const teamsToPairForRound = preselectedUnpairedByeTeam
-          ? teamsNeedingRound.filter(t => t.label !== preselectedUnpairedByeTeam.label)
-          : teamsNeedingRound;
-        const roundMatchups = selectBestMatchupsForRound(teamsToPairForRound, priorityByeSetForRound);
-
-        const pairedTeamLabels = new Set();
-        roundMatchups.forEach(m => {
-          pairedTeamLabels.add(m.teamA.label);
-          pairedTeamLabels.add(m.teamB.label);
-        });
-        const unmatchedTeams = teamsToPairForRound.filter(t => !pairedTeamLabels.has(t.label));
-
-        const exceedsRinkCapacity = roundMatchups.length > totalAvailableRinks;
-        if (exceedsRinkCapacity) {
-          roundRobinRinkOverflowWarningActive = true;
-        }
-
-        const sortedMatchups = [...roundMatchups].sort((a, b) => {
-          if (a.isPriorityMatch !== b.isPriorityMatch) {
-            return a.isPriorityMatch ? -1 : 1;
-          }
-          return 0;
-        });
-
-        const rinkPlayingMatchups = exceedsRinkCapacity
-          ? sortedMatchups.slice(0, totalAvailableRinks)
-          : sortedMatchups;
-        const overflowMatchups = exceedsRinkCapacity
-          ? sortedMatchups.slice(totalAvailableRinks)
-          : [];
-
-        const assignedRinkIndices = new Set();
-        const roundFixtures = [];
-        const currentRoundByeLabels = new Set();
-
-        const activeRoundGreens = selectActiveGreensForRoundRobin(rinkPlayingMatchups.length);
-        const activeRoundGreenSet = new Set(activeRoundGreens);
-        const targetMatchesByGreen = computeTargetCountsPerGreen(rinkPlayingMatchups.length, activeRoundGreens);
-        const assignedCountByGreen = {};
-        activeRoundGreens.forEach(g => { assignedCountByGreen[g] = 0; });
-
-        for (let mIdx = 0; mIdx < rinkPlayingMatchups.length; mIdx++) {
-          const { teamA, teamB } = rinkPlayingMatchups[mIdx];
-
-          let bestSlotIndex = -1;
-          let bestPenalty = Infinity;
-
-          for (let slotIdx = 0; slotIdx < availableRinkSlots.length; slotIdx++) {
-            if (assignedRinkIndices.has(slotIdx)) continue;
-
-            const slot = availableRinkSlots[slotIdx];
-            if (activeRoundGreenSet.size > 0 && !activeRoundGreenSet.has(slot.green)) {
-              continue;
-            }
-
-            const rinkKey = `G${slot.green}-R${slot.rink}`;
-            const greenKey = `${slot.green}`;
-
-            const rinkVisitsA = teamRinkUsageHistory[teamA.label][rinkKey] || 0;
-            const rinkVisitsB = teamRinkUsageHistory[teamB.label][rinkKey] || 0;
-            const sameRinkPenalty = ((rinkVisitsA > 0 ? 10000 + rinkVisitsA * 1000 : 0) +
-                                    (rinkVisitsB > 0 ? 10000 + rinkVisitsB * 1000 : 0));
-
-            let multiGreenBalancePenalty = 0;
-            if (activeRoundGreens.length > 1) {
-              const currentInGreen = assignedCountByGreen[greenKey] || 0;
-              const targetInGreen = targetMatchesByGreen[greenKey] || 0;
-              const isOverTarget = currentInGreen >= targetInGreen;
-              multiGreenBalancePenalty += (isOverTarget ? 2500 : 0) + (currentInGreen * 250);
-
-              const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
-              const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
-              multiGreenBalancePenalty += (greenVisitsA * 40) + (greenVisitsB * 40);
-            } else if (hasMultipleGreens) {
-              const greenVisitsA = teamGreenUsageHistory[teamA.label][greenKey] || 0;
-              const greenVisitsB = teamGreenUsageHistory[teamB.label][greenKey] || 0;
-              multiGreenBalancePenalty += (greenVisitsA * 100) + (greenVisitsB * 100);
-            }
-
-            const priorityOrderPenalty = slotIdx * 0.01;
-            const totalPenalty = sameRinkPenalty + multiGreenBalancePenalty + priorityOrderPenalty;
-            if (totalPenalty < bestPenalty) {
-              bestPenalty = totalPenalty;
-              bestSlotIndex = slotIdx;
-            }
-          }
-
-          if (bestSlotIndex === -1) {
-            bestSlotIndex = availableRinkSlots.findIndex(
-              (s, idx) => !assignedRinkIndices.has(idx) && activeRoundGreenSet.has(s.green)
+            const eligibleUnpairedByeTeams = unmatchedTeams.filter(
+              t => !currentRoundByeLabels.has(t.label) && completedRoundsCount[t.label] < totalRounds
             );
-            if (bestSlotIndex === -1) {
-              bestSlotIndex = availableRinkSlots.findIndex((_, idx) => !assignedRinkIndices.has(idx));
-            }
-            if (bestSlotIndex === -1) {
-              bestSlotIndex = mIdx % availableRinkSlots.length;
+            const unpairedByeTeam = preselectedUnpairedByeTeam || pickTeamForUnpairedBye(eligibleUnpairedByeTeams, roundIndex);
+            if (unpairedByeTeam) {
+              currentRoundByeLabels.add(unpairedByeTeam.label);
+              completedRoundsCount[unpairedByeTeam.label] = (completedRoundsCount[unpairedByeTeam.label] || 0) + 1;
+              retainedRinkByePriorityTeamLabels.delete(unpairedByeTeam.label);
+              const distTeam = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, unpairedByeTeam.playerCount);
+              roundFixtures.push({
+                round: roundIndex,
+                greenNumber: 0,
+                rinkNumber: 0,
+                teamA: { ...unpairedByeTeam, bowlDist: distTeam },
+                teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '', isBye: true },
+                isBye: true,
+                isRinkShortageBye: false,
+                note: `${unpairedByeTeam.label} (${unpairedByeTeam.playerCount} Bowlers) allocated an unpaired bye in Round ${roundIndex}.`
+              });
             }
           }
 
-          const chosenSlot = availableRinkSlots[bestSlotIndex] || { green: 'A', rink: 1 };
-          assignedRinkIndices.add(bestSlotIndex);
-          assignedCountByGreen[chosenSlot.green] = (assignedCountByGreen[chosenSlot.green] || 0) + 1;
+          appendRoundRobinByesForRound();
 
-          const rinkKey = `G${chosenSlot.green}-R${chosenSlot.rink}`;
-          const greenKey = `${chosenSlot.green}`;
-
-          teamRinkUsageHistory[teamA.label][rinkKey] = (teamRinkUsageHistory[teamA.label][rinkKey] || 0) + 1;
-          teamRinkUsageHistory[teamB.label][rinkKey] = (teamRinkUsageHistory[teamB.label][rinkKey] || 0) + 1;
-          teamGreenUsageHistory[teamA.label][greenKey] = (teamGreenUsageHistory[teamA.label][greenKey] || 0) + 1;
-          teamGreenUsageHistory[teamB.label][greenKey] = (teamGreenUsageHistory[teamB.label][greenKey] || 0) + 1;
-
-          teamOpponentHistory[teamA.label].add(teamB.label);
-          teamOpponentHistory[teamB.label].add(teamA.label);
-
-          completedRoundsCount[teamA.label] = (completedRoundsCount[teamA.label] || 0) + 1;
-          completedRoundsCount[teamB.label] = (completedRoundsCount[teamB.label] || 0) + 1;
-
-          retainedRinkByePriorityTeamLabels.delete(teamA.label);
-          retainedRinkByePriorityTeamLabels.delete(teamB.label);
-
-          const distA = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamA.playerCount);
-          const distB = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, teamB.playerCount);
-
-          roundFixtures.push({
-            round: roundIndex,
-            greenNumber: chosenSlot.green,
-            rinkNumber: chosenSlot.rink,
-            teamA: { ...teamA, bowlDist: distA },
-            teamB: { ...teamB, bowlDist: distB },
-            isBye: false,
-            note: `${format.targetTeamSize * format.bowlsPerPlayer} total bowls per team • Equalized across players (max 4 bowls/player).`
-          });
+          previousRoundByeTeamLabels = currentRoundByeLabels;
+          fullSchedule.push(roundFixtures);
+          roundIndex += 1;
         }
 
-        overflowMatchups.forEach(({ teamA, teamB }) => {
-          [teamA, teamB].forEach(remTeam => {
-            if (completedRoundsCount[remTeam.label] >= totalRounds) return;
-            currentRoundByeLabels.add(remTeam.label);
-            retainedRinkByePriorityTeamLabels.add(remTeam.label);
-            totalByeCount[remTeam.label] = (totalByeCount[remTeam.label] || 0) + 1;
-            const distTeam = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, remTeam.playerCount);
-            roundFixtures.push({
-              round: roundIndex,
-              greenNumber: 0,
-              rinkNumber: 0,
-              teamA: { ...remTeam, bowlDist: distTeam },
-              teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '', isBye: true },
-              isBye: true,
-              isRinkShortageBye: true,
-              note: `${remTeam.label} (${remTeam.playerCount} Bowlers) allocated a bye in Round ${roundIndex} due to rink availability.`
-            });
-          });
-        });
-
-        const eligibleUnpairedByeTeams = unmatchedTeams.filter(
-          t => !currentRoundByeLabels.has(t.label) && completedRoundsCount[t.label] < totalRounds
-        );
-        const unpairedByeTeam = preselectedUnpairedByeTeam || pickTeamForUnpairedBye(eligibleUnpairedByeTeams, roundIndex);
-        if (unpairedByeTeam) {
-          currentRoundByeLabels.add(unpairedByeTeam.label);
-          completedRoundsCount[unpairedByeTeam.label] = (completedRoundsCount[unpairedByeTeam.label] || 0) + 1;
-          retainedRinkByePriorityTeamLabels.delete(unpairedByeTeam.label);
-          const distTeam = calculateEqualTeamBowlDistribution(targetSize, format.bowlsPerPlayer, unpairedByeTeam.playerCount);
-          roundFixtures.push({
-            round: roundIndex,
-            greenNumber: 0,
-            rinkNumber: 0,
-            teamA: { ...unpairedByeTeam, bowlDist: distTeam },
-            teamB: { label: 'SIT-OUT BYE', playerCount: 0, deltaTag: '', isBye: true },
-            isBye: true,
-            isRinkShortageBye: false,
-            note: `${unpairedByeTeam.label} (${unpairedByeTeam.playerCount} Bowlers) allocated an unpaired bye in Round ${roundIndex}.`
-          });
-        }
-
-        previousRoundByeTeamLabels = currentRoundByeLabels;
-        fullSchedule.push(roundFixtures);
-        roundIndex += 1;
+        return fullSchedule;
       }
 
-      return fullSchedule;
+      return buildRoundRobinSchedule();
     }
 
     function getTeamScheduleBadge(teamLabel) {
@@ -6212,244 +6228,261 @@
       const isSectionKnockout = tournamentRuleHelpers.isSectionKnockout();
       const lifeSys = state.selectedLifeSystem || 'singleLife';
 
-      const roundsSelect = document.getElementById('roundsSelect');
-      if (roundsSelect) {
-        if (isKnockout || isSectionKnockout) {
-          roundsSelect.disabled = true;
-          roundsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-        } else {
-          roundsSelect.disabled = false;
-          roundsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-        }
-      }
+      function syncViewModeButtons() {
+        const viewTabsBtn = document.getElementById('viewTabsBtn');
+        const viewMatrixBtn = document.getElementById('viewMatrixBtn');
+        const viewBracketBtn = document.getElementById('viewBracketBtn');
+        const viewBracketScorecardBtn = document.getElementById('viewBracketScorecardBtn');
+        const viewDoubleLifeBracketBtn = document.getElementById('viewDoubleLifeBracketBtn');
+        const viewDoubleLifeWinningLoserBtn = document.getElementById('viewDoubleLifeWinningLoserBtn');
+        const viewDoubleLifeScorecardBtn = document.getElementById('viewDoubleLifeScorecardBtn');
+        const viewSectionPlayBtn = document.getElementById('viewSectionPlayBtn');
+        const viewSectionPlayScorecardBtn = document.getElementById('viewSectionPlayScorecardBtn');
+        const viewPostSectionBracketBtn = document.getElementById('viewPostSectionBracketBtn');
+        const viewTieBreakResultsBtn = document.getElementById('viewTieBreakResultsBtn');
 
-      const endsSelect = document.getElementById('endsSelect');
-      const singlesRaceToInput = document.getElementById('singlesRaceToInput');
-      if (endsSelect) {
-        if (state.selectedFormat === 'singles') {
-          endsSelect.disabled = true;
-          endsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-        } else {
-          endsSelect.disabled = false;
-          endsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+        if (viewTabsBtn) {
+          viewTabsBtn.classList.toggle('hidden', !isRoundRobin);
         }
-      }
-      if (singlesRaceToInput) {
-        if (state.selectedFormat === 'singles') {
-          singlesRaceToInput.disabled = false;
-          singlesRaceToInput.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-        } else {
-          singlesRaceToInput.disabled = true;
-          singlesRaceToInput.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+        if (viewMatrixBtn) {
+          viewMatrixBtn.classList.toggle('hidden', !isRoundRobin);
         }
-      }
+        if (viewBracketBtn) {
+          viewBracketBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'singleLife'));
+        }
+        if (viewBracketScorecardBtn) {
+          viewBracketScorecardBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'singleLife'));
+        }
+        if (viewDoubleLifeBracketBtn) {
+          viewDoubleLifeBracketBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'doubleLifePlate'));
+        }
+        if (viewDoubleLifeWinningLoserBtn) {
+          viewDoubleLifeWinningLoserBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'doubleLife'));
+        }
+        if (viewDoubleLifeScorecardBtn) {
+          viewDoubleLifeScorecardBtn.classList.toggle('hidden', !(isKnockout && lifeSys !== 'singleLife'));
+        }
+        if (viewSectionPlayBtn) {
+          viewSectionPlayBtn.classList.toggle('hidden', !isSectionKnockout);
+        }
+        if (viewSectionPlayScorecardBtn) {
+          viewSectionPlayScorecardBtn.classList.toggle('hidden', !isSectionKnockout);
+        }
+        if (viewPostSectionBracketBtn) {
+          viewPostSectionBracketBtn.classList.toggle('hidden', !isSectionKnockout);
+        }
+        if (viewTieBreakResultsBtn) {
+          const hasTieBreaks = isSectionKnockout && getTriggeredSectionPlayTieBreaks().length > 0;
+          viewTieBreakResultsBtn.classList.toggle('hidden', !hasTieBreaks);
+        }
 
-      const lifeSelect = document.getElementById('lifeSystemSelect');
-      if (lifeSelect) {
+        function applyActiveViewButtonStyles() {
+          const activeBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
+          const inactiveBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+
+          if (viewTabsBtn) viewTabsBtn.className = state.viewMode === 'tabs' ? activeBtnClass : inactiveBtnClass;
+          if (viewMatrixBtn) viewMatrixBtn.className = state.viewMode === 'matrix' ? activeBtnClass : inactiveBtnClass;
+          if (viewBracketBtn) viewBracketBtn.className = state.viewMode === 'bracket' ? activeBtnClass : inactiveBtnClass;
+          if (viewBracketScorecardBtn) viewBracketScorecardBtn.className = state.viewMode === 'bracketScorecard' ? activeBtnClass : inactiveBtnClass;
+          if (viewDoubleLifeBracketBtn) viewDoubleLifeBracketBtn.className = state.viewMode === 'doubleLifeBracket' ? activeBtnClass : inactiveBtnClass;
+          if (viewDoubleLifeWinningLoserBtn) viewDoubleLifeWinningLoserBtn.className = state.viewMode === 'doubleLifeWinningLoser' ? activeBtnClass : inactiveBtnClass;
+          if (viewDoubleLifeScorecardBtn) viewDoubleLifeScorecardBtn.className = state.viewMode === 'doubleLifeScorecard' ? activeBtnClass : inactiveBtnClass;
+          if (viewSectionPlayBtn) viewSectionPlayBtn.className = state.viewMode === 'sectionPlay' ? activeBtnClass : inactiveBtnClass;
+          if (viewSectionPlayScorecardBtn) viewSectionPlayScorecardBtn.className = state.viewMode === 'sectionPlayScorecard' ? activeBtnClass : inactiveBtnClass;
+          if (viewPostSectionBracketBtn) viewPostSectionBracketBtn.className = state.viewMode === 'postSectionBracket' ? activeBtnClass : inactiveBtnClass;
+          if (viewTieBreakResultsBtn) {
+            viewTieBreakResultsBtn.className = state.viewMode === 'tieBreakResults'
+              ? 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-600 text-white shadow-xs border border-orange-700'
+              : 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
+          }
+        }
+
         if (isRoundRobin) {
-          lifeSelect.disabled = true;
-          lifeSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-        } else {
-          lifeSelect.disabled = false;
-          lifeSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-        }
-      }
-
-      const sectionSizeSelect = document.getElementById('sectionSizeSelect');
-      const sectionQualSelect = document.getElementById('sectionQualifyingSelect');
-      const sectionTransSelect = document.getElementById('sectionBracketTransitionSelect');
-
-      [sectionSizeSelect, sectionQualSelect, sectionTransSelect].forEach(sel => {
-        if (!sel) return;
-        if (isSectionKnockout) {
-          sel.disabled = false;
-          sel.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
-        } else {
-          sel.disabled = true;
-          sel.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
-        }
-      });
-
-      const viewTabsBtn = document.getElementById('viewTabsBtn');
-      const viewMatrixBtn = document.getElementById('viewMatrixBtn');
-      const viewBracketBtn = document.getElementById('viewBracketBtn');
-      const viewBracketScorecardBtn = document.getElementById('viewBracketScorecardBtn');
-      const viewDoubleLifeBracketBtn = document.getElementById('viewDoubleLifeBracketBtn');
-      const viewDoubleLifeWinningLoserBtn = document.getElementById('viewDoubleLifeWinningLoserBtn');
-      const viewDoubleLifeScorecardBtn = document.getElementById('viewDoubleLifeScorecardBtn');
-      const viewSectionPlayBtn = document.getElementById('viewSectionPlayBtn');
-      const viewSectionPlayScorecardBtn = document.getElementById('viewSectionPlayScorecardBtn');
-      const viewPostSectionBracketBtn = document.getElementById('viewPostSectionBracketBtn');
-      const viewTieBreakResultsBtn = document.getElementById('viewTieBreakResultsBtn');
-
-      if (viewTabsBtn) {
-        viewTabsBtn.classList.toggle('hidden', !isRoundRobin);
-      }
-      if (viewMatrixBtn) {
-        viewMatrixBtn.classList.toggle('hidden', !isRoundRobin);
-      }
-      if (viewBracketBtn) {
-        viewBracketBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'singleLife'));
-      }
-      if (viewBracketScorecardBtn) {
-        viewBracketScorecardBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'singleLife'));
-      }
-      if (viewDoubleLifeBracketBtn) {
-        viewDoubleLifeBracketBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'doubleLifePlate'));
-      }
-      if (viewDoubleLifeWinningLoserBtn) {
-        viewDoubleLifeWinningLoserBtn.classList.toggle('hidden', !(isKnockout && lifeSys === 'doubleLife'));
-      }
-      if (viewDoubleLifeScorecardBtn) {
-        viewDoubleLifeScorecardBtn.classList.toggle('hidden', !(isKnockout && lifeSys !== 'singleLife'));
-      }
-      if (viewSectionPlayBtn) {
-        viewSectionPlayBtn.classList.toggle('hidden', !isSectionKnockout);
-      }
-      if (viewSectionPlayScorecardBtn) {
-        viewSectionPlayScorecardBtn.classList.toggle('hidden', !isSectionKnockout);
-      }
-      if (viewPostSectionBracketBtn) {
-        viewPostSectionBracketBtn.classList.toggle('hidden', !isSectionKnockout);
-      }
-      if (viewTieBreakResultsBtn) {
-        const hasTieBreaks = isSectionKnockout && getTriggeredSectionPlayTieBreaks().length > 0;
-        viewTieBreakResultsBtn.classList.toggle('hidden', !hasTieBreaks);
-      }
-
-      if (isRoundRobin) {
-        if (state.viewMode !== 'tabs' && state.viewMode !== 'matrix') {
-          state.viewMode = 'tabs';
-        }
-      } else if (isKnockout) {
-        if (lifeSys === 'singleLife') {
-          if (state.viewMode !== 'bracket' && state.viewMode !== 'bracketScorecard') {
-            state.viewMode = 'bracket';
+          if (!tournamentRuleHelpers.isRoundRobin() || (state.viewMode !== 'tabs' && state.viewMode !== 'matrix')) {
+            state.viewMode = 'tabs';
           }
-        } else if (lifeSys === 'doubleLife') {
-          if (state.viewMode !== 'doubleLifeWinningLoser' && state.viewMode !== 'doubleLifeScorecard') {
-            state.viewMode = 'doubleLifeWinningLoser';
+        } else if (isKnockout) {
+          if (lifeSys === 'singleLife') {
+            if (state.viewMode !== 'bracket' && state.viewMode !== 'bracketScorecard') {
+              state.viewMode = 'bracket';
+            }
+          } else if (lifeSys === 'doubleLife') {
+            if (state.viewMode !== 'doubleLifeWinningLoser' && state.viewMode !== 'doubleLifeScorecard') {
+              state.viewMode = 'doubleLifeWinningLoser';
+            }
+          } else {
+            if (state.viewMode !== 'doubleLifeBracket' && state.viewMode !== 'doubleLifeScorecard') {
+              state.viewMode = 'doubleLifeBracket';
+            }
           }
-        } else {
-          if (state.viewMode !== 'doubleLifeBracket' && state.viewMode !== 'doubleLifeScorecard') {
-            state.viewMode = 'doubleLifeBracket';
+        } else if (isSectionKnockout) {
+          if (
+            state.viewMode !== 'sectionPlay' &&
+            state.viewMode !== 'sectionPlayScorecard' &&
+            state.viewMode !== 'postSectionBracket' &&
+            state.viewMode !== 'tieBreakResults'
+          ) {
+            state.viewMode = 'sectionPlay';
           }
         }
-      } else if (isSectionKnockout) {
-        if (
-          state.viewMode !== 'sectionPlay' &&
-          state.viewMode !== 'sectionPlayScorecard' &&
-          state.viewMode !== 'postSectionBracket' &&
-          state.viewMode !== 'tieBreakResults'
-        ) {
-          state.viewMode = 'sectionPlay';
+
+        applyActiveViewButtonStyles();
+      }
+
+      function syncFormControlsForMode() {
+        const roundsSelect = document.getElementById('roundsSelect');
+        if (roundsSelect) {
+          if (tournamentRuleHelpers.isKnockout() || tournamentRuleHelpers.isSectionKnockout()) {
+            roundsSelect.disabled = true;
+            roundsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          } else {
+            roundsSelect.disabled = false;
+            roundsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          }
         }
+
+        const endsSelect = document.getElementById('endsSelect');
+        const singlesRaceToInput = document.getElementById('singlesRaceToInput');
+        if (endsSelect) {
+          if (state.selectedFormat === 'singles') {
+            endsSelect.disabled = true;
+            endsSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          } else {
+            endsSelect.disabled = false;
+            endsSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          }
+        }
+        if (singlesRaceToInput) {
+          if (state.selectedFormat === 'singles') {
+            singlesRaceToInput.disabled = false;
+            singlesRaceToInput.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          } else {
+            singlesRaceToInput.disabled = true;
+            singlesRaceToInput.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          }
+        }
+
+        const lifeSelect = document.getElementById('lifeSystemSelect');
+        if (lifeSelect) {
+          if (isRoundRobin) {
+            lifeSelect.disabled = true;
+            lifeSelect.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+          } else {
+            lifeSelect.disabled = false;
+            lifeSelect.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+          }
+        }
+
+        function syncSectionAndTieBreakControls() {
+          const sectionSizeSelect = document.getElementById('sectionSizeSelect');
+          const sectionQualSelect = document.getElementById('sectionQualifyingSelect');
+          const sectionTransSelect = document.getElementById('sectionBracketTransitionSelect');
+
+          [sectionSizeSelect, sectionQualSelect, sectionTransSelect].forEach(sel => {
+            if (!sel) return;
+            if (isSectionKnockout) {
+              sel.disabled = false;
+              sel.className = 'w-full bg-white border border-slate-300 rounded-xl p-2.5 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-bowls-700 focus:border-bowls-700 outline-none transition';
+            } else {
+              sel.disabled = true;
+              sel.className = 'w-full bg-slate-200/70 border border-slate-300 text-slate-400 font-medium rounded-xl p-2.5 text-xs outline-none cursor-not-allowed opacity-60';
+            }
+          });
+        }
+
+        syncSectionAndTieBreakControls();
       }
 
-      const activeBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-xs';
-      const inactiveBtnClass = 'px-3 py-1 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900';
+      function syncVisibleContainersForMode() {
+        const matrixEl = document.getElementById('fullScheduleMatrix');
+        const cardsEl = document.getElementById('matchCardsContainer');
+        const bracketEl = document.getElementById('knockoutBracketContainer');
+        const sectionEl = document.getElementById('sectionPlayContainer');
+        const sectionScorecardsEl = document.getElementById('sectionPlayScorecardsContainer');
+        const modeScorecardsEl = document.getElementById('modeScorecardsContainer');
+        const tieBreakResultsEl = document.getElementById('tieBreakResultsContainer');
 
-      if (viewTabsBtn) viewTabsBtn.className = state.viewMode === 'tabs' ? activeBtnClass : inactiveBtnClass;
-      if (viewMatrixBtn) viewMatrixBtn.className = state.viewMode === 'matrix' ? activeBtnClass : inactiveBtnClass;
-      if (viewBracketBtn) viewBracketBtn.className = state.viewMode === 'bracket' ? activeBtnClass : inactiveBtnClass;
-      if (viewBracketScorecardBtn) viewBracketScorecardBtn.className = state.viewMode === 'bracketScorecard' ? activeBtnClass : inactiveBtnClass;
-      if (viewDoubleLifeBracketBtn) viewDoubleLifeBracketBtn.className = state.viewMode === 'doubleLifeBracket' ? activeBtnClass : inactiveBtnClass;
-      if (viewDoubleLifeWinningLoserBtn) viewDoubleLifeWinningLoserBtn.className = state.viewMode === 'doubleLifeWinningLoser' ? activeBtnClass : inactiveBtnClass;
-      if (viewDoubleLifeScorecardBtn) viewDoubleLifeScorecardBtn.className = state.viewMode === 'doubleLifeScorecard' ? activeBtnClass : inactiveBtnClass;
-      if (viewSectionPlayBtn) viewSectionPlayBtn.className = state.viewMode === 'sectionPlay' ? activeBtnClass : inactiveBtnClass;
-      if (viewSectionPlayScorecardBtn) viewSectionPlayScorecardBtn.className = state.viewMode === 'sectionPlayScorecard' ? activeBtnClass : inactiveBtnClass;
-      if (viewPostSectionBracketBtn) viewPostSectionBracketBtn.className = state.viewMode === 'postSectionBracket' ? activeBtnClass : inactiveBtnClass;
-      if (viewTieBreakResultsBtn) {
-        viewTieBreakResultsBtn.className = state.viewMode === 'tieBreakResults'
-          ? 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-600 text-white shadow-xs border border-orange-700'
-          : 'px-3 py-1 rounded-lg text-xs font-bold transition bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200';
-      }
-
-      const matrixEl = document.getElementById('fullScheduleMatrix');
-      const cardsEl = document.getElementById('matchCardsContainer');
-      const bracketEl = document.getElementById('knockoutBracketContainer');
-      const sectionEl = document.getElementById('sectionPlayContainer');
-      const sectionScorecardsEl = document.getElementById('sectionPlayScorecardsContainer');
-      const modeScorecardsEl = document.getElementById('modeScorecardsContainer');
-      const tieBreakResultsEl = document.getElementById('tieBreakResultsContainer');
-
-      if (isCurrentDrawUnresolved) {
-        if (matrixEl) matrixEl.classList.add('hidden');
-        if (cardsEl) cardsEl.classList.add('hidden');
-        if (bracketEl) bracketEl.classList.add('hidden');
-        if (sectionEl) sectionEl.classList.add('hidden');
-        if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
-        if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
-        if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
-        renderUnresolvedDrawState();
-        return;
-      }
-
-      if (isRoundRobin) {
-        if (bracketEl) bracketEl.classList.add('hidden');
-        if (sectionEl) sectionEl.classList.add('hidden');
-        if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
-        if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
-        if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
-        if (state.viewMode === 'matrix') {
-          if (matrixEl) matrixEl.classList.remove('hidden');
-          if (cardsEl) cardsEl.classList.add('hidden');
-          renderScheduleMatrix();
-        } else {
+        if (isCurrentDrawUnresolved) {
           if (matrixEl) matrixEl.classList.add('hidden');
-          if (cardsEl) cardsEl.classList.remove('hidden');
-          renderMatchCards();
-        }
-      } else if (isKnockout) {
-        if (matrixEl) matrixEl.classList.add('hidden');
-        if (cardsEl) cardsEl.classList.add('hidden');
-        if (sectionEl) sectionEl.classList.add('hidden');
-        if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
-        if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
-
-        if (state.viewMode === 'bracketScorecard' || state.viewMode === 'doubleLifeScorecard') {
+          if (cardsEl) cardsEl.classList.add('hidden');
           if (bracketEl) bracketEl.classList.add('hidden');
-          if (modeScorecardsEl) modeScorecardsEl.classList.remove('hidden');
-          renderKnockoutBracketScorecards();
-        } else {
-          if (bracketEl) bracketEl.classList.remove('hidden');
-          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
-          renderKnockoutBracketView();
-        }
-      } else if (isSectionKnockout) {
-        if (matrixEl) matrixEl.classList.add('hidden');
-        if (cardsEl) cardsEl.classList.add('hidden');
-
-        if (state.viewMode === 'postSectionBracket') {
           if (sectionEl) sectionEl.classList.add('hidden');
           if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
           if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
           if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
-          if (bracketEl) bracketEl.classList.remove('hidden');
-          renderKnockoutBracketView();
-        } else if (state.viewMode === 'sectionPlayScorecard') {
-          if (sectionEl) sectionEl.classList.add('hidden');
+          renderUnresolvedDrawState();
+          return;
+        }
+
+        if (state.viewMode === 'matrix') {
+          if (matrixEl) matrixEl.classList.remove('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
           if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionEl) sectionEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
           if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
           if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          renderScheduleMatrix();
+        } else if (state.viewMode === 'bracket' || state.viewMode === 'doubleLifeBracket' || state.viewMode === 'doubleLifeWinningLoser' || state.viewMode === 'postSectionBracket') {
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.remove('hidden');
+          if (sectionEl) sectionEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          renderKnockoutBracketView();
+        } else if (state.viewMode === 'bracketScorecard' || state.viewMode === 'doubleLifeScorecard') {
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionEl) sectionEl.classList.add('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.remove('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          renderKnockoutBracketScorecards();
+        } else if (state.viewMode === 'sectionPlay') {
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionEl) sectionEl.classList.remove('hidden');
+          if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
+          renderSectionPlayView();
+        } else if (state.viewMode === 'sectionPlayScorecard') {
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
+          if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionEl) sectionEl.classList.add('hidden');
           if (sectionScorecardsEl) sectionScorecardsEl.classList.remove('hidden');
+          if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
+          if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
           renderSectionPlayScorecards();
         } else if (state.viewMode === 'tieBreakResults') {
-          if (sectionEl) sectionEl.classList.add('hidden');
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.add('hidden');
           if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionEl) sectionEl.classList.add('hidden');
           if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
           if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
           if (tieBreakResultsEl) tieBreakResultsEl.classList.remove('hidden');
           renderTieBreakResultsView();
         } else {
-          if (sectionEl) sectionEl.classList.remove('hidden');
+          if (matrixEl) matrixEl.classList.add('hidden');
+          if (cardsEl) cardsEl.classList.remove('hidden');
           if (bracketEl) bracketEl.classList.add('hidden');
+          if (sectionEl) sectionEl.classList.add('hidden');
           if (sectionScorecardsEl) sectionScorecardsEl.classList.add('hidden');
           if (modeScorecardsEl) modeScorecardsEl.classList.add('hidden');
           if (tieBreakResultsEl) tieBreakResultsEl.classList.add('hidden');
-          renderSectionPlayView();
+          renderMatchCards();
         }
       }
+
+      syncFormControlsForMode();
+      syncViewModeButtons();
+      syncVisibleContainersForMode();
     }
 
     function syncBalancingModeUI() {
@@ -6560,29 +6593,33 @@
 
       renderMasterRosterTable();
 
-      if (isCurrentDrawUnresolved) {
-        state.schedule = [];
+      function updateScheduleAndWarnings() {
+        if (isCurrentDrawUnresolved) {
+          state.schedule = [];
+          updateEstimatedMatchTime();
+          syncTournamentRuleWarningModal(currentDrawResolution.warningText);
+          syncTournamentFormatViewVisibility();
+          checkBowlersSkipsMismatch();
+          saveAppStateToLocalStorage();
+          return;
+        }
+
+        state.schedule = generateSchedule();
         updateEstimatedMatchTime();
-        syncTournamentRuleWarningModal(currentDrawResolution.warningText);
+        syncTournamentRuleWarningModal(
+          roundRobinRinkOverflowWarningActive
+            ? 'Insufficient rinks available for the scheduled matches in a round. Some matches or teams may be delayed or allocated a bye.'
+            : ''
+        );
         syncTournamentFormatViewVisibility();
         checkBowlersSkipsMismatch();
+        if (state.selectedTournamentFormat === 'sectionKnockout') {
+          checkSectionPlayTieBreakWarning();
+        }
         saveAppStateToLocalStorage();
-        return;
       }
 
-      state.schedule = generateSchedule();
-      updateEstimatedMatchTime();
-      syncTournamentRuleWarningModal(
-        roundRobinRinkOverflowWarningActive
-          ? 'Insufficient rinks available for the scheduled matches in a round. Some matches or teams may be delayed or allocated a bye.'
-          : ''
-      );
-      syncTournamentFormatViewVisibility();
-      checkBowlersSkipsMismatch();
-      if (state.selectedTournamentFormat === 'sectionKnockout') {
-        checkSectionPlayTieBreakWarning();
-      }
-      saveAppStateToLocalStorage();
+      updateScheduleAndWarnings();
     }
 
     window.addEventListener('resize', () => {
