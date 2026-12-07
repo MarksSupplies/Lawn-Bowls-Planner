@@ -7,49 +7,12 @@
   <!-- Load Tailwind CSS and Phosphor Icons with graceful fallback handling -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    (function ensureTailwindFallback() {
-      if (typeof window === 'undefined' || typeof document === 'undefined') return;
-      if (typeof window.tailwind !== 'undefined') return;
-      var fallbackStyle = document.createElement('style');
-      fallbackStyle.id = 'tailwindOfflineFallbackStyle';
-      fallbackStyle.textContent =
-        'body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b}' +
-        'header{background:#14532d;color:#fff;padding:12px 16px}' +
-        'main{max-width:1152px;margin:0 auto;padding:16px}' +
-        'section{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:16px}' +
-        'button,input,select{font:inherit}';
-      document.head.appendChild(fallbackStyle);
-    })();
-  </script>
-  <script>
-    (function ensurePhosphorIcons() {
-      var script = document.createElement('script');
-      script.src = 'https://unpkg.com/@phosphor-icons/web';
-      script.async = true;
-      script.onerror = function () {
-        var backup = document.createElement('script');
-        backup.src = 'https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/index.js';
-        backup.async = true;
-        backup.onerror = function () {
-          var iconFallbackStyle = document.createElement('style');
-          iconFallbackStyle.id = 'phosphorIconFallbackStyle';
-          iconFallbackStyle.textContent = '[class^="ph-"],[class*=" ph-"]{font-style:normal;font-weight:700}';
-          document.head.appendChild(iconFallbackStyle);
-        };
-        document.head.appendChild(backup);
-      };
-      document.head.appendChild(script);
-    })();
-  </script>
-  <script>
-    if (typeof tailwind !== 'undefined') {
-      tailwind.config = {
+    if (window.tailwind) {
+      window.tailwind.config = {
         theme: {
           extend: {
             colors: {
               bowls: {
-                50: '#f0fdf4',
-                100: '#dcfce7',
                 700: '#15803d',
                 800: '#166534',
                 900: '#14532d'
@@ -126,7 +89,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v185
+              V188
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -193,10 +156,10 @@
           </div>
           <div class="flex items-center space-x-1">
             <button id="btnBowlersDec" type="button" onclick="adjustBowlers(-1)" class="w-9 h-9 rounded-lg bg-white border border-slate-300 flex items-center justify-center hover:bg-slate-100 active:bg-slate-200 font-bold text-slate-700 shadow-sm transition focus:ring-2 focus:ring-bowls-700 outline-none">
-              <i class="ph-bold ph-minus text-xs"></i>
+              <i class="ph-bold ph-minus text-xs"></i>-
             </button>
             <button id="btnBowlersInc" type="button" onclick="adjustBowlers(1)" class="w-9 h-9 rounded-lg bg-white border border-slate-300 flex items-center justify-center hover:bg-slate-100 active:bg-slate-200 font-bold text-slate-700 shadow-sm transition focus:ring-2 focus:ring-bowls-700 outline-none">
-              <i class="ph-bold ph-plus text-xs"></i>
+              <i class="ph-bold ph-plus text-xs"></i>+
             </button>
           </div>
         </div>
@@ -782,7 +745,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8 safe-bottom-bar">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 185 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version V188 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -872,7 +835,7 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v185';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v188';
 
     // Thin state action helpers to keep future feature mutations decoupled from inline globals
     const appStateActions = {
@@ -932,11 +895,6 @@
           saveAppStateToLocalStorage();
           updateUI();
         }
-      },
-      setMatchPoints(pointsVal) {
-        state.selectedMatchPoints = pointsVal || '3_1';
-        updateUI();
-        saveAppStateToLocalStorage();
       },
       setLifeSystem(lifeVal) {
         if (state.selectedTournamentFormat === 'roundRobin') return;
@@ -1078,25 +1036,25 @@
         }
       },
       readJsonFile(file, onSuccess, onError) {
-          if (!file || typeof FileReader === 'undefined') {
-            if (typeof onError === 'function') onError(new Error('FileReader unavailable'));
-            return;
-          }
-          const reader = new FileReader();
-          reader.onload = function (e) {
-            try {
-              const parsed = JSON.parse(e.target.result);
-              if (typeof onSuccess === 'function') onSuccess(parsed);
-            } catch (err) {
-              if (typeof onError === 'function') onError(err);
-            }
-          };
-          reader.onerror = function (err) {
-            if (typeof onError === 'function') onError(err);
-          };
-          reader.readAsText(file);
+        if (!file || typeof FileReader === 'undefined') {
+          if (typeof onError === 'function') onError(new Error('FileReader unavailable'));
+          return;
         }
-      };
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          try {
+            const parsed = JSON.parse(e.target.result);
+            if (typeof onSuccess === 'function') onSuccess(parsed);
+          } catch (err) {
+            if (typeof onError === 'function') onError(err);
+          }
+        };
+        reader.onerror = function (err) {
+          if (typeof onError === 'function') onError(err);
+        };
+        reader.readAsText(file);
+      }
+    };
 
     function saveTournamentSnapshot(snapshot) {
       try {
@@ -2052,7 +2010,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 185,
+          version: 188,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2470,7 +2428,7 @@
         const normalized = normalizeLoadedState(rawSnapshot);
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 185,
+          version: 188,
           exportDate: new Date().toISOString(),
           state: normalized ? normalized.state : state,
           priorityGreens: normalized ? normalized.priorityGreens : priorityGreens,
@@ -3533,6 +3491,12 @@
       return !!(gameInfo && gameInfo.isBye);
     }
 
+    function getOutcomePoints(outcome, winPoints, drawPoints) {
+      if (outcome === 'W') return winPoints;
+      if (outcome === 'D') return drawPoints;
+      return 0;
+    }
+
     function updateScorecardFooterTotalsLive(teamLabel) {
       const teamMatches = matchResultStore[teamLabel] || {};
       let sumEnds = 0;
@@ -3622,25 +3586,27 @@
       let hasPtsAgst = false;
       let hasOutcomes = false;
 
-      let winPoints = 3;
-      let drawPoints = 1;
-      if (state.selectedMatchPoints === '4_2') {
-        winPoints = 4;
-        drawPoints = 2;
-      } else if (state.selectedMatchPoints === '2_1') {
-        winPoints = 2;
-        drawPoints = 1;
+      function getConfiguredMatchPoints() {
+        if (state.selectedMatchPoints === '4_2') {
+          return { winPoints: 4, drawPoints: 2 };
+        }
+        if (state.selectedMatchPoints === '2_1') {
+          return { winPoints: 2, drawPoints: 1 };
+        }
+        return { winPoints: 3, drawPoints: 1 };
       }
 
-      for (let m = 1; m <= matchCount; m++) {
+      const { winPoints, drawPoints } = getConfiguredMatchPoints();
+
+      function buildScorecardRowHTML(matchNum) {
         let rinkDisplay = '--';
-        const roundFixtures = (state.schedule || [])[m - 1] || [];
+        const roundFixtures = (state.schedule || [])[matchNum - 1] || [];
         const fixture = roundFixtures.find(f => f.teamA?.label === teamLabel || f.teamB?.label === teamLabel);
         if (fixture) {
           rinkDisplay = fixture.isBye ? 'BYE' : `${fixture.greenNumber}${fixture.rinkNumber}`;
         }
 
-        const matchData = (matchResultStore[teamLabel] && matchResultStore[teamLabel][m]) || { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
+        const matchData = (matchResultStore[teamLabel] && matchResultStore[teamLabel][matchNum]) || { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
         const currentVal = matchData.outcome || '';
 
         if (currentVal) {
@@ -3674,49 +3640,53 @@
 
         const safeLabel = teamLabel.replace(/\s+/g, '_');
 
-        rowsHTML += `
+        return `
           <tr>
-            <td class="p-0.5 sm:p-1 border-r border-slate-100 font-semibold bg-slate-50 text-[10px] sm:text-xs">${m}</td>
+            <td class="p-0.5 sm:p-1 border-r border-slate-100 font-semibold bg-slate-50 text-[10px] sm:text-xs">${matchNum}</td>
             <td class="p-0.5 sm:p-1 border-r border-slate-100 font-extrabold text-emerald-700 text-[10px] sm:text-xs">${rinkDisplay}</td>
             <td class="p-0.5 sm:p-1 border-r border-slate-100">
               <div class="inline-flex items-center space-x-0.5 sm:space-x-1 justify-center">
-                <button type="button" onclick="setMatchResult('${teamLabel}', ${m}, 'W')" class="w-4 h-5 sm:w-6 sm:h-6 rounded text-[9px] sm:text-xs transition ${wClass}">W</button>
-                <button type="button" onclick="setMatchResult('${teamLabel}', ${m}, 'D')" class="w-4 h-5 sm:w-6 sm:h-6 rounded text-[9px] sm:text-xs transition ${dClass}">D</button>
-                <button type="button" onclick="setMatchResult('${teamLabel}', ${m}, 'L')" class="w-4 h-5 sm:w-6 sm:h-6 rounded text-[9px] sm:text-xs transition ${lClass}">L</button>
+                <button type="button" onclick="setMatchResult('${teamLabel}', ${matchNum}, 'W')" class="w-4 h-5 sm:w-6 sm:h-6 rounded text-[9px] sm:text-xs transition ${wClass}">W</button>
+                <button type="button" onclick="setMatchResult('${teamLabel}', ${matchNum}, 'D')" class="w-4 h-5 sm:w-6 sm:h-6 rounded text-[9px] sm:text-xs transition ${dClass}">D</button>
+                <button type="button" onclick="setMatchResult('${teamLabel}', ${matchNum}, 'L')" class="w-4 h-5 sm:w-6 sm:h-6 rounded text-[9px] sm:text-xs transition ${lClass}">L</button>
               </div>
             </td>
             <td class="p-0.5 sm:p-1 border-r border-slate-100">
               <input type="text" inputmode="numeric" pattern="[0-9]*"
-                id="scorecard_input_${safeLabel}_${m}_ends"
-                data-team="${teamLabel}" data-match="${m}" data-field="ends" data-col="0" data-max-matches="${matchCount}"
+                id="scorecard_input_${safeLabel}_${matchNum}_ends"
+                data-team="${teamLabel}" data-match="${matchNum}" data-field="ends" data-col="0" data-max-matches="${matchCount}"
                 value="${matchData.ends || ''}"
                 placeholder="0"
-                oninput="setScoreMetric('${teamLabel}', ${m}, 'ends', this.value)"
+                oninput="setScoreMetric('${teamLabel}', ${matchNum}, 'ends', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
               />
             </td>
             <td class="p-0.5 sm:p-1 border-r border-slate-100">
               <input type="text" inputmode="numeric" pattern="[0-9]*"
-                id="scorecard_input_${safeLabel}_${m}_ptsFor"
-                data-team="${teamLabel}" data-match="${m}" data-field="ptsFor" data-col="1" data-max-matches="${matchCount}"
+                id="scorecard_input_${safeLabel}_${matchNum}_ptsFor"
+                data-team="${teamLabel}" data-match="${matchNum}" data-field="ptsFor" data-col="1" data-max-matches="${matchCount}"
                 value="${matchData.ptsFor || ''}"
                 placeholder="0"
-                oninput="setScoreMetric('${teamLabel}', ${m}, 'ptsFor', this.value)"
+                oninput="setScoreMetric('${teamLabel}', ${matchNum}, 'ptsFor', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
               />
             </td>
             <td class="p-0.5 sm:p-1">
               <input type="text" inputmode="numeric" pattern="[0-9]*"
-                id="scorecard_input_${safeLabel}_${m}_ptsAgainst"
-                data-team="${teamLabel}" data-match="${m}" data-field="ptsAgainst" data-col="2" data-max-matches="${matchCount}"
+                id="scorecard_input_${safeLabel}_${matchNum}_ptsAgainst"
+                data-team="${teamLabel}" data-match="${matchNum}" data-field="ptsAgainst" data-col="2" data-max-matches="${matchCount}"
                 value="${matchData.ptsAgainst || ''}"
                 placeholder="0"
-                oninput="setScoreMetric('${teamLabel}', ${m}, 'ptsAgainst', this.value)"
+                oninput="setScoreMetric('${teamLabel}', ${matchNum}, 'ptsAgainst', this.value)"
                 class="scorecard-nav-input w-full text-center bg-slate-50 border border-slate-200 focus:bg-white focus:border-bowls-700 rounded py-0.5 text-[10px] sm:text-xs font-bold text-slate-800 outline-none transition"
               />
             </td>
           </tr>
         `;
+      }
+
+      for (let m = 1; m <= matchCount; m++) {
+        rowsHTML += buildScorecardRowHTML(m);
       }
 
       const safeLabel = teamLabel.replace(/\s+/g, '_');
@@ -5781,7 +5751,7 @@
         });
 
         let standingsRowsHTML = '';
-        rankedTied.forEach((rt, idx) => {
+        rankedTied.forEach((rt) => {
           const statusBadge = rt.allPlayoffsComplete
             ? (rt.isQualified
                 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">QUALIFIES FOR KNOCKOUT</span>`
@@ -6222,7 +6192,6 @@
     }
 
     function syncTournamentFormatViewVisibility() {
-      const tFormat = state.selectedTournamentFormat;
       const isRoundRobin = tournamentRuleHelpers.isRoundRobin();
       const isKnockout = tournamentRuleHelpers.isKnockout();
       const isSectionKnockout = tournamentRuleHelpers.isSectionKnockout();
