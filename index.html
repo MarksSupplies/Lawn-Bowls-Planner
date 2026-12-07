@@ -89,7 +89,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              V190
+              V191
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -162,6 +162,20 @@
               +
             </button>
           </div>
+        </div>
+
+        <!-- Inline Insufficient Rinks Warning Beside Total Bowlers -->
+        <div id="insufficientRinksInlineWarning" class="hidden md:col-span-2 flex items-center space-x-2.5 px-3.5 py-2.5 rounded-xl bg-orange-50/90 border border-orange-200 text-orange-700">
+          <i class="ph-bold ph-warning text-base text-orange-600 flex-shrink-0"></i>
+          <p id="insufficientRinksMessage" class="text-xs font-semibold leading-snug">
+            There are insufficient rinks available for all matches in a round. Extra rounds or sit-out byes have been scheduled to fit available rinks.
+          </p>
+        </div>
+
+        <!-- Inline Tournament Resolution Warning Beside Total Bowlers -->
+        <div id="tournamentRuleInlineWarning" class="hidden md:col-span-2 flex items-center space-x-2.5 px-3.5 py-2.5 rounded-xl bg-rose-50/95 border border-rose-200 text-rose-800">
+          <i class="ph-bold ph-warning text-base text-rose-600 flex-shrink-0"></i>
+          <p id="tournamentRuleInlineMessage" class="text-xs font-semibold leading-snug"></p>
         </div>
       </div>
 
@@ -745,7 +759,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8 safe-bottom-bar">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version V190 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version V191 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -813,28 +827,6 @@
     </div>
   </div>
 
-  <!-- Insufficient Rinks Warning Alert Modal -->
-  <div id="insufficientRinksModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
-    <div class="bg-white rounded-2xl border border-orange-200 shadow-2xl max-w-md w-full p-5 space-y-4">
-      <div class="flex items-start space-x-3">
-        <div class="w-10 h-10 rounded-xl bg-orange-100 border border-orange-200 flex items-center justify-center text-orange-600 flex-shrink-0">
-          <i class="ph-bold ph-warning text-xl"></i>
-        </div>
-        <div class="flex-1">
-          <h3 class="text-base font-bold text-slate-900">Insufficient Rinks Warning</h3>
-          <p id="insufficientRinksMessage" class="text-xs font-semibold text-orange-600 mt-2 leading-relaxed">
-            There are insufficient rinks available for all matches in a round. Extra rounds or sit-out byes have been scheduled to fit available rinks.
-          </p>
-        </div>
-      </div>
-      <div class="flex justify-end pt-2 border-t border-slate-100">
-        <button type="button" onclick="dismissInsufficientRinksModal()" class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-xl shadow-xs transition">
-          Dismiss
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- Tie Break End Warning Alert Modal -->
   <div id="tieBreakEndModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
     <div class="bg-white rounded-2xl border border-orange-200 shadow-2xl max-w-md w-full p-5 space-y-4">
@@ -857,7 +849,7 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v190';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v191';
 
     // Thin state action helpers to keep future feature mutations decoupled from inline globals
     const appStateActions = {
@@ -1502,42 +1494,40 @@
         JSON.stringify(priorityGreens)
       ].join('|');
     }
-
-    function dismissInsufficientRinksModal() {
-      const modal = document.getElementById('insufficientRinksModal');
-      if (modal) modal.classList.add('hidden');
-      lastDismissedInsufficientRinksSignature = getInsufficientRinksSignature();
-    }
-
-    function checkInsufficientRinksWarning(hasShortage) {
-      const modal = document.getElementById('insufficientRinksModal');
-      if (!modal) return;
-
-      if (!hasShortage || isCurrentDrawUnresolved) {
-        lastDismissedInsufficientRinksSignature = '';
-        modal.classList.add('hidden');
-        return;
-      }
-
-      const currentSig = getInsufficientRinksSignature();
-      if (currentSig === lastDismissedInsufficientRinksSignature) {
-        return;
-      }
-
-      modal.classList.remove('hidden');
+    function isInlineCombinationResolutionWarning(warningText) {
+      return typeof warningText === 'string' && (
+        warningText.indexOf('The combination of Bowlers and the Match Format can not be successfully resolved') !== -1 ||
+        warningText.indexOf('Insufficient teams to create this type of') !== -1
+      );
     }
 
     function syncTournamentRuleWarningModal(warningText) {
       activeRuleWarningText = warningText || '';
       const modal = document.getElementById('tournamentRuleWarningModal');
       const msgEl = document.getElementById('tournamentRuleWarningMessage');
-      if (!modal || !msgEl) return;
+      const inlineBox = document.getElementById('tournamentRuleInlineWarning');
+      const inlineMsgEl = document.getElementById('tournamentRuleInlineMessage');
+      const rinksInlineBox = document.getElementById('insufficientRinksInlineWarning');
 
       if (!activeRuleWarningText) {
         lastDismissedRuleWarningSignature = '';
-        modal.classList.add('hidden');
+        if (modal) modal.classList.add('hidden');
+        if (inlineBox) inlineBox.classList.add('hidden');
         return;
       }
+
+      if (isInlineCombinationResolutionWarning(activeRuleWarningText)) {
+        if (modal) modal.classList.add('hidden');
+        if (rinksInlineBox) rinksInlineBox.classList.add('hidden');
+        if (inlineBox && inlineMsgEl) {
+          inlineMsgEl.innerText = 'WARNING ' + activeRuleWarningText;
+          inlineBox.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (inlineBox) inlineBox.classList.add('hidden');
+      if (!modal || !msgEl) return;
 
       msgEl.innerText = activeRuleWarningText;
       const currentSig = getCurrentRuleWarningSignature();
@@ -2071,7 +2061,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 190,
+          version: 191,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2489,7 +2479,7 @@
         const normalized = normalizeLoadedState(rawSnapshot);
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 190,
+          version: 191,
           exportDate: new Date().toISOString(),
           state: normalized ? normalized.state : state,
           priorityGreens: normalized ? normalized.priorityGreens : priorityGreens,
@@ -5759,11 +5749,13 @@
       const sectionsStandings = getSectionPlayStandingsBySection();
       const order = getActiveTieBreakOrder();
       const hasOneEndPlayOffEnabled = order.includes('one_end_play_off');
+      const { teamScheduleMap } = generateSectionPlayScheduleData();
       const sectionEffectiveEntries = [];
       const unresolvedTies = [];
       const allQualifiers = [];
       const allNonQualifiers = [];
       let allSectionsHaveResults = sectionsStandings.length > 0;
+      let allNonByeMatchesCompleted = sectionsStandings.length > 0;
 
       sectionsStandings.forEach((sec, sIdx) => {
         const spots = perSectionSpots[sIdx] || 0;
@@ -5771,7 +5763,21 @@
         const secHasResult = ranked.some(r => r.stats.hasAnyResult);
         if (!secHasResult) allSectionsHaveResults = false;
 
-        if (spots > 0 && ranked.length > spots && secHasResult && hasOneEndPlayOffEnabled) {
+        ranked.forEach((entry) => {
+          const games = (teamScheduleMap[entry.team.label] && teamScheduleMap[entry.team.label].games) || [];
+          const storeKeyPrefix = `SEC_SC_${entry.team.label}`;
+          games.forEach((g, idx) => {
+            if (!g || g.isBye) return;
+            const matchNum = idx + 1;
+            const stored = (matchResultStore[storeKeyPrefix] && matchResultStore[storeKeyPrefix][matchNum]) || {};
+            const hasOutcome = !!(stored.outcome && String(stored.outcome).trim() !== '');
+            if (!hasOutcome) {
+              allNonByeMatchesCompleted = false;
+            }
+          });
+        });
+
+        if (spots > 0 && ranked.length > spots && secHasResult && allNonByeMatchesCompleted && hasOneEndPlayOffEnabled) {
           const cutIdx = spots - 1;
           const boundaryEntry = ranked[cutIdx];
           const tiedGroup = ranked.filter(entry =>
@@ -5832,7 +5838,7 @@
         sectionEffectiveEntries.push(ranked);
 
         ranked.forEach((entry, rIdx) => {
-          const qualifies = allSectionsHaveResults && !entry.pendingPlayoffTie && rIdx < spots;
+          const qualifies = allSectionsHaveResults && allNonByeMatchesCompleted && !entry.pendingPlayoffTie && rIdx < spots;
           if (qualifies) {
             allQualifiers.push({ ...entry, sectionRank: rIdx + 1 });
           } else {
@@ -5841,7 +5847,7 @@
         });
       });
 
-      const qualificationDetermined = allSectionsHaveResults && unresolvedTies.length === 0;
+      const qualificationDetermined = allSectionsHaveResults && allNonByeMatchesCompleted && unresolvedTies.length === 0;
 
       return {
         targetTotalSpots,
@@ -5851,7 +5857,8 @@
         unresolvedTies,
         allQualifiers,
         allNonQualifiers,
-        qualificationDetermined
+        qualificationDetermined,
+        allNonByeMatchesCompleted
       };
     }
 
@@ -5897,8 +5904,8 @@
         return;
       }
 
-      const { unresolvedTies } = getResolvedSectionQualifyingAllocations();
-      if (!unresolvedTies || unresolvedTies.length === 0) {
+      const { unresolvedTies, allNonByeMatchesCompleted } = getResolvedSectionQualifyingAllocations();
+      if (!allNonByeMatchesCompleted || !unresolvedTies || unresolvedTies.length === 0) {
         activeTieBreakSignature = '';
         if (modal) modal.classList.add('hidden');
         return;
@@ -5933,129 +5940,111 @@
       if (!container) return;
 
       const { sectionsStandings, unresolvedTies, perSectionSpots, qualificationDetermined } = getResolvedSectionQualifyingAllocations();
-      const availableRinks = getAvailablePriorityRinkSlots();
-      let rinkIdx = 0;
+      const { teamScheduleMap } = generateSectionPlayScheduleData();
+      const order = getActiveTieBreakOrder();
+      const hasOneEndPlayOffEnabled = order.includes('one_end_play_off');
 
-      let html = `
-        <div class="bg-white border border-slate-200/80 rounded-2xl p-4 sm:p-6 shadow-sm space-y-6">
-          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div class="flex items-center space-x-2">
-              <i class="ph-bold ph-scales text-orange-600 text-xl"></i>
-              <h3 class="text-base font-extrabold text-slate-900">Tie Break Results &amp; 1-End Play-Offs</h3>
-            </div>
-            <span class="text-xs font-bold px-3 py-1 rounded-full ${qualificationDetermined ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' : 'bg-orange-100 text-orange-800 border border-orange-300'}">
-              ${qualificationDetermined ? 'All Qualifiers Decided' : '1-End Tie Break Required'}
-            </span>
-          </div>
-      `;
+      let html = '';
 
-      if (unresolvedTies && unresolvedTies.length > 0) {
-        html += `<div class="space-y-4">`;
+      if (hasOneEndPlayOffEnabled && unresolvedTies && unresolvedTies.length > 0) {
+        const availableRinks = getAvailablePriorityRinkSlots();
+        let rinkIdx = 0;
+
         unresolvedTies.forEach((tie) => {
-          const slot = availableRinks[rinkIdx % availableRinks.length] || { green: 'A', rink: 1 };
-          rinkIdx++;
+          const tiedLabels = tie.tiedEntries.map(e => e.team.label);
           const savedResults = (tie.savedPlayoff && Array.isArray(tie.savedPlayoff.results)) ? tie.savedPlayoff.results : [];
+          let pairsHTML = '';
 
-          const pairs = [];
-          for (let i = 0; i < tie.tiedEntries.length; i += 2) {
-            if (i + 1 < tie.tiedEntries.length) {
-              pairs.push([tie.tiedEntries[i].team.label, tie.tiedEntries[i + 1].team.label]);
+          for (let i = 0; i < tiedLabels.length; i++) {
+            for (let j = i + 1; j < tiedLabels.length; j++) {
+              const teamA = tiedLabels[i];
+              const teamB = tiedLabels[j];
+              const matchKey = `${teamA}_VS_${teamB}`;
+              const slot = availableRinks[rinkIdx % Math.max(1, availableRinks.length)] || { green: 'A', rink: 1 };
+              rinkIdx++;
+              const recorded = savedResults.find(r => r.matchKey === matchKey);
+              const winner = recorded ? recorded.winnerLabel : '';
+
+              pairsHTML += `
+                <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-orange-50/70 border border-orange-200">
+                  <div class="text-xs font-extrabold text-slate-900">
+                    Section ${tie.sectionLetter} 1-End Play-Off: <span class="text-orange-800">${teamA}</span> vs <span class="text-orange-800">${teamB}</span>
+                    <span class="ml-2 text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded">Green ${slot.green} • Rink ${slot.rink}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="recordOneEndPlayoffWinner('${tie.playoffId}', '${matchKey}', '${teamA}')"
+                      class="px-3 py-1 rounded-lg text-xs font-bold border transition ${winner === teamA ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-800 border-slate-300 hover:bg-emerald-50'}">
+                      ${teamA} Wins 1-End Play-Off
+                    </button>
+                    <button type="button" onclick="recordOneEndPlayoffWinner('${tie.playoffId}', '${matchKey}', '${teamB}')"
+                      class="px-3 py-1 rounded-lg text-xs font-bold border transition ${winner === teamB ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-800 border-slate-300 hover:bg-emerald-50'}">
+                      ${teamB} Wins 1-End Play-Off
+                    </button>
+                  </div>
+                </div>
+              `;
             }
           }
 
-          let pairsHTML = '';
-          pairs.forEach(([teamA, teamB], pIdx) => {
-            const matchKey = `P${pIdx + 1}`;
-            const recorded = savedResults.find(r => r.matchKey === matchKey);
-            const winner = recorded ? recorded.winnerLabel : '';
-
-            pairsHTML += `
-              <div class="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-orange-50/70 border border-orange-200">
-                <div class="text-xs font-extrabold text-slate-900">
-                  Section ${tie.sectionLetter} 1-End Play-Off: <span class="text-orange-800">${teamA}</span> vs <span class="text-orange-800">${teamB}</span>
-                  <span class="ml-2 text-[11px] font-bold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded">Green ${slot.green} • Rink ${slot.rink}</span>
-                </div>
-                <div class="flex items-center gap-2">
-                  <button type="button" onclick="recordOneEndPlayoffWinner('${tie.playoffId}', '${matchKey}', '${teamA}')"
-                    class="px-3 py-1 rounded-lg text-xs font-bold border transition ${winner === teamA ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-800 border-slate-300 hover:bg-emerald-50'}">
-                    ${teamA} Wins 1-End Play-Off
-                  </button>
-                  <button type="button" onclick="recordOneEndPlayoffWinner('${tie.playoffId}', '${matchKey}', '${teamB}')"
-                    class="px-3 py-1 rounded-lg text-xs font-bold border transition ${winner === teamB ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-white text-slate-800 border-slate-300 hover:bg-emerald-50'}">
-                    ${teamB} Wins 1-End Play-Off
-                  </button>
-                </div>
-              </div>
-            `;
-          });
-
           html += `
-            <div class="border border-orange-200 rounded-xl p-4 bg-white space-y-2">
-              <div class="text-xs font-extrabold text-orange-800 uppercase tracking-wider">
-                Section ${tie.sectionLetter} Tie Break (${tie.spotsNeeded} Qualifying Spot${tie.spotsNeeded === 1 ? '' : 's'} Available)
+            <div class="bg-white border border-orange-200 rounded-2xl p-4 shadow-sm space-y-3 mb-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-extrabold text-orange-900">Section ${tie.sectionLetter} — 1-End Play-Off Required (${tie.spotsNeeded} Qualifying Spot${tie.spotsNeeded === 1 ? '' : 's'} Available)</h3>
               </div>
-              ${pairsHTML}
+              <div class="space-y-2">${pairsHTML}</div>
             </div>
           `;
         });
-        html += `</div>`;
-      } else {
-        html += `<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">No unresolved 1-end play-offs pending.</div>`;
       }
 
-      html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
       sectionsStandings.forEach((sec, sIdx) => {
         const spots = perSectionSpots[sIdx] || 0;
         let rows = '';
-        sec.rankedTeams.forEach((entry, idx) => {
-          const st = entry.stats;
-          const isQual = qualificationDetermined && !entry.pendingPlayoffTie && idx < spots;
+        sec.rankedTeams.forEach((entry, rIdx) => {
+          const isQual = qualificationDetermined && !entry.pendingPlayoffTie && rIdx < spots;
           rows += `
-            <tr class="border-b border-slate-100 last:border-b-0 ${isQual ? 'bg-emerald-50/50' : ''}">
-              <td class="p-2 font-bold text-center">${idx + 1}</td>
+            <tr class="${isQual ? 'bg-emerald-50/50' : ''} border-b border-slate-100 last:border-b-0">
+              <td class="p-2 font-bold text-center w-10">${rIdx + 1}</td>
               <td class="p-2 font-extrabold text-slate-900">${entry.team.label}</td>
-              <td class="p-2 text-center font-bold">${st.matchPoints}</td>
-              <td class="p-2 text-center font-semibold">${st.ptsDiff >= 0 ? `+${st.ptsDiff}` : st.ptsDiff}</td>
-              <td class="p-2 text-center font-semibold">${st.endsWon}</td>
-              <td class="p-2 text-center font-semibold">${st.ptsFor}</td>
-              <td class="p-2 text-right">
-                ${entry.pendingPlayoffTie
-                  ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-orange-100 text-orange-800 border border-orange-300">1-End Tie</span>'
-                  : (isQual
-                    ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">Qualified</span>'
-                    : '<span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-500">Section</span>')}
-              </td>
+              <td class="p-2 text-center font-bold">${entry.stats.matchPoints}</td>
+              <td class="p-2 text-center font-bold">${entry.stats.ptsDiff >= 0 ? `+${entry.stats.ptsDiff}` : entry.stats.ptsDiff}</td>
+              <td class="p-2 text-center font-semibold">${entry.stats.endsWon}</td>
+              <td class="p-2 text-center font-semibold">${entry.stats.ptsFor}</td>
+              <td class="p-2 text-right">${isQual ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Qualifier</span>' : '<span class="text-[10px] font-medium px-2 py-0.5 rounded bg-slate-100 text-slate-500">Section</span>'}</td>
             </tr>
           `;
         });
+
         html += `
-          <div class="border border-slate-200 rounded-xl overflow-hidden">
-            <div class="bg-slate-900 text-white px-3.5 py-2 text-xs font-extrabold uppercase">Section ${sec.sectionLetter} Standings</div>
-            <table class="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 text-[10px] uppercase">
-                  <th class="p-2 text-center">#</th>
-                  <th class="p-2">Team</th>
-                  <th class="p-2 text-center">Pts</th>
-                  <th class="p-2 text-center">+/-</th>
-                  <th class="p-2 text-center">Ends</th>
-                  <th class="p-2 text-center">For</th>
-                  <th class="p-2 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody>${rows}</tbody>
-            </table>
+          <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm mb-4">
+            <div class="bg-slate-900 text-white px-4 py-2 text-xs font-extrabold uppercase">Section ${sec.sectionLetter} Standings &amp; Tie-Break Metrics</div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-600 font-bold border-b border-slate-200 text-[10px] uppercase">
+                    <th class="p-2 text-center w-10">#</th>
+                    <th class="p-2">Team</th>
+                    <th class="p-2 text-center">Match Pts</th>
+                    <th class="p-2 text-center">Pts Diff</th>
+                    <th class="p-2 text-center">Ends Won</th>
+                    <th class="p-2 text-center">Pts For</th>
+                    <th class="p-2 text-right">Status</th>
+                  </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>
           </div>
         `;
       });
-      html += `</div></div>`;
-      container.innerHTML = html;
+
+      container.innerHTML = html || `<div class="p-6 text-center bg-white rounded-2xl border border-slate-200 text-xs text-slate-500">No tie-break data available.</div>`;
     }
 
-    function getSeededBracketTeams(qualifiersList) {
-      const list = [...qualifiersList];
+    function getSeededBracketTeams(qualifiers) {
+      const list = Array.isArray(qualifiers) ? [...qualifiers] : [];
       if (state.selectedSectionBracketTransition !== 'seeded') {
-        return list;
+        return list.map(q => q.team);
       }
       const seeded = [];
       let left = 0;
@@ -6440,6 +6429,19 @@
       if (modal) modal.classList.add('hidden');
     }
 
+    function checkInsufficientRinksWarning(hasInsufficientRinks) {
+      const inlineBox = document.getElementById('insufficientRinksInlineWarning');
+      const ruleInlineBox = document.getElementById('tournamentRuleInlineWarning');
+      if (!inlineBox) return;
+
+      if (!hasInsufficientRinks || (ruleInlineBox && !ruleInlineBox.classList.contains('hidden'))) {
+        inlineBox.classList.add('hidden');
+        return;
+      }
+
+      inlineBox.classList.remove('hidden');
+    }
+
     function updateUI() {
       syncBalancingModeUI();
       checkBowlersSkipsMismatch();
@@ -6473,6 +6475,7 @@
 
       if (isCurrentDrawUnresolved) {
         state.schedule = [];
+        checkInsufficientRinksWarning(false);
         updateEstimatedMatchTime();
         renderMasterRosterTable();
         syncTournamentFormatViewVisibility();
