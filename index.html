@@ -2,10 +2,25 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Lawn Bowls Tournament Planner Engine</title>
   <!-- Load Tailwind CSS and Phosphor Icons with graceful fallback handling -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    (function ensureTailwindFallback() {
+      if (typeof window === 'undefined' || typeof document === 'undefined') return;
+      if (typeof window.tailwind !== 'undefined') return;
+      var fallbackStyle = document.createElement('style');
+      fallbackStyle.id = 'tailwindOfflineFallbackStyle';
+      fallbackStyle.textContent =
+        'body{margin:0;font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#f8fafc;color:#1e293b}' +
+        'header{background:#14532d;color:#fff;padding:12px 16px}' +
+        'main{max-width:1152px;margin:0 auto;padding:16px}' +
+        'section{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:16px;margin-bottom:16px}' +
+        'button,input,select{font:inherit}';
+      document.head.appendChild(fallbackStyle);
+    })();
+  </script>
   <script>
     (function ensurePhosphorIcons() {
       var script = document.createElement('script');
@@ -15,6 +30,12 @@
         var backup = document.createElement('script');
         backup.src = 'https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/index.js';
         backup.async = true;
+        backup.onerror = function () {
+          var iconFallbackStyle = document.createElement('style');
+          iconFallbackStyle.id = 'phosphorIconFallbackStyle';
+          iconFallbackStyle.textContent = '[class^="ph-"],[class*=" ph-"]{font-style:normal;font-weight:700}';
+          document.head.appendChild(iconFallbackStyle);
+        };
         document.head.appendChild(backup);
       };
       document.head.appendChild(script);
@@ -39,10 +60,34 @@
       };
     }
   </script>
+  <script>
+    (function attachGlobalRuntimeErrorGuard() {
+      if (typeof window === 'undefined') return;
+      window.addEventListener('error', function (event) {
+        if (event && event.message) {
+          console.warn('Caught runtime error:', event.message);
+        }
+      });
+      window.addEventListener('unhandledrejection', function (event) {
+        if (event && event.reason) {
+          console.warn('Caught unhandled promise rejection:', event.reason);
+        }
+      });
+    })();
+  </script>
   <style>
     body {
       font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background-color: #f8fafc;
+    }
+    button, input, select, label {
+      touch-action: manipulation;
+    }
+    .safe-top-bar {
+      padding-top: env(safe-area-inset-top, 0px);
+    }
+    .safe-bottom-bar {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     }
     @media print {
       body * {
@@ -71,7 +116,7 @@
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
 
   <!-- Header -->
-  <header class="bg-bowls-900 text-white shadow-lg sticky top-0 z-50">
+  <header class="bg-bowls-900 text-white shadow-lg sticky top-0 z-50 safe-top-bar">
     <div class="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between">
       <div class="flex items-center space-x-3">
         <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center">
@@ -81,7 +126,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              v178
+              v183
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -735,9 +780,9 @@
   </main>
 
   <!-- Footer -->
-  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8 safe-bottom-bar">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version 178 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version 183 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -827,7 +872,340 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v178';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v183';
+
+    // Thin state action helpers to keep future feature mutations decoupled from inline globals
+    const appStateActions = {
+      setTournamentName(val) {
+        return updateTournamentName(val);
+      },
+      adjustBowlers(delta) {
+        return adjustBowlers(delta);
+      },
+      setTournamentFormat(fmt) {
+        state.selectedTournamentFormat = fmt;
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      setRounds(roundsVal) {
+        state.selectedRounds = parseInt(roundsVal, 10) || 3;
+        updateUI();
+        saveAppStateToLocalStorage();
+      },
+      setEnds(endsVal) {
+        state.selectedEnds = parseInt(endsVal, 10) || 8;
+        updateUI();
+        saveAppStateToLocalStorage();
+      },
+      setMatchPoints(pointsVal) {
+        state.selectedMatchPoints = pointsVal || '3_1';
+        updateUI();
+        saveAppStateToLocalStorage();
+      },
+      setMatchFormatSelection(val) {
+        if (val === 'bestFit') {
+          state.isBestFitActive = true;
+        } else {
+          state.isBestFitActive = false;
+          state.selectedFormat = val;
+        }
+        updateUI();
+        saveAppStateToLocalStorage();
+      },
+      setSectionSize(sizeVal) {
+        state.selectedSectionSize = sizeVal;
+        const parsedSize = parseInt(sizeVal, 10);
+        if (!isNaN(parsedSize) && parsedSize >= 6) {
+          showSectionSizeWarningModal();
+        }
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      setSectionQualifying(qualVal) {
+        state.selectedSectionQualifying = qualVal;
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      setSectionBracketTransition(transVal) {
+        if (state.selectedTournamentFormat === 'sectionKnockout') {
+          state.selectedSectionBracketTransition = transVal;
+          saveAppStateToLocalStorage();
+          updateUI();
+        }
+      },
+      setMatchPoints(pointsVal) {
+        state.selectedMatchPoints = pointsVal || '3_1';
+        updateUI();
+        saveAppStateToLocalStorage();
+      },
+      setLifeSystem(lifeVal) {
+        if (state.selectedTournamentFormat === 'roundRobin') return;
+        state.selectedLifeSystem = lifeVal || 'singleLife';
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      setSinglesRaceTo(pointsVal) {
+        if (state.selectedFormat !== 'singles') return;
+        const parsed = parseInt(pointsVal, 10);
+        if (!isNaN(parsed) && parsed >= 1 && parsed <= 50) {
+          state.singlesRaceTo = parsed;
+          updateEstimatedMatchTime();
+          saveAppStateToLocalStorage();
+          return true;
+        }
+        return false;
+      },
+      normalizeSinglesRaceToInput(inputEl) {
+        if (state.selectedFormat !== 'singles' || !inputEl) return;
+        let parsed = parseInt(inputEl.value, 10);
+        if (isNaN(parsed) || parsed < 1) parsed = 21;
+        if (parsed > 50) parsed = 50;
+        inputEl.value = parsed;
+        state.singlesRaceTo = parsed;
+        updateEstimatedMatchTime();
+        saveAppStateToLocalStorage();
+      },
+      setBalancingMode(mode) {
+        if (state.selectedTournamentFormat === 'sectionKnockout' && mode === 'optimizeTeamNumbers') {
+          return;
+        }
+        state.balancingMode = mode;
+        syncBalancingModeUI();
+        updateUI();
+        saveAppStateToLocalStorage();
+      },
+      setScheduleView(mode) {
+        if (mode === 'tabs' && state.selectedTournamentFormat !== 'roundRobin') return;
+        state.viewMode = mode;
+        syncTournamentFormatViewVisibility();
+        saveAppStateToLocalStorage();
+      },
+      resetAll() {
+        state = {
+          ...defaultState,
+          tieBreakPriorityOrder: normalizeTieBreakPriorityOrder(defaultState.tieBreakPriorityOrder),
+          tournamentName: getDefaultTournamentName()
+        };
+        priorityGreens = [
+          { name: 'A', startRink: 1, endRink: 8 },
+          { name: '', startRink: 1, endRink: 8 },
+          { name: '', startRink: 1, endRink: 8 }
+        ];
+        masterRoster = Array.from({ length: 160 }, () => ['', '', '', '']);
+        minVisibleRosterRows = 10;
+        matchResultStore = {};
+        modeScorecardStore = {};
+        tieBreakPlayoffStore = {};
+        lastDismissedTieBreakSignature = '';
+        activeTieBreakSignature = '';
+
+        const titleInput = document.getElementById('tournamentNameInput');
+        if (titleInput) titleInput.value = state.tournamentName;
+        const bowlersVal = document.getElementById('bowlersValue');
+        if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
+        const selectEl = document.getElementById('formatSelect');
+        if (selectEl) selectEl.value = state.selectedFormat;
+        const tFormatEl = document.getElementById('tournamentFormatSelect');
+        if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat;
+        const roundsEl = document.getElementById('roundsSelect');
+        if (roundsEl) roundsEl.value = state.selectedRounds;
+        const endsEl = document.getElementById('endsSelect');
+        if (endsEl) endsEl.value = state.selectedEnds;
+        const matchPointsEl = document.getElementById('matchPointsSelect');
+        if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints;
+        const singlesRaceToEl = document.getElementById('singlesRaceToInput');
+        if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo;
+        const lifeSysEl = document.getElementById('lifeSystemSelect');
+        if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem;
+
+        renderPriorityGreensTable();
+        renderTieBreakPriorityMenu();
+        updateUI();
+        saveAppStateToLocalStorage();
+      }
+    };
+
+    // Hybrid-ready adapter helpers for storage, printing, and JSON file export/import
+    const platformAdapters = {
+      storage: {
+        getItem(key) {
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              return window.localStorage.getItem(key);
+            }
+          } catch (err) {
+            console.warn('Storage read failed:', err);
+          }
+          return null;
+        },
+        setItem(key, value) {
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              window.localStorage.setItem(key, value);
+              return true;
+            }
+          } catch (err) {
+            console.warn('Storage write failed:', err);
+          }
+          return false;
+        }
+      },
+      printView() {
+        try {
+          if (typeof window !== 'undefined' && typeof window.print === 'function') {
+            window.print();
+          }
+        } catch (err) {
+          console.warn('Print trigger failed:', err);
+        }
+      },
+      exportJson(filename, jsonStr) {
+        try {
+          if (typeof document === 'undefined' || typeof Blob === 'undefined') return false;
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          return true;
+        } catch (err) {
+          console.warn('JSON export failed:', err);
+          return false;
+        }
+      },
+      readJsonFile(file, onSuccess, onError) {
+          if (!file || typeof FileReader === 'undefined') {
+            if (typeof onError === 'function') onError(new Error('FileReader unavailable'));
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = function (e) {
+            try {
+              const parsed = JSON.parse(e.target.result);
+              if (typeof onSuccess === 'function') onSuccess(parsed);
+            } catch (err) {
+              if (typeof onError === 'function') onError(err);
+            }
+          };
+          reader.onerror = function (err) {
+            if (typeof onError === 'function') onError(err);
+          };
+          reader.readAsText(file);
+        }
+      };
+
+    function saveTournamentSnapshot(snapshot) {
+      try {
+        return platformAdapters.storage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      } catch (err) {
+        console.warn('Snapshot save failed:', err);
+        return false;
+      }
+    }
+
+    function loadTournamentSnapshot() {
+      try {
+        const raw = platformAdapters.storage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        return JSON.parse(raw);
+      } catch (err) {
+        console.warn('Snapshot load failed:', err);
+        return null;
+      }
+    }
+
+    function normalizeLoadedState(rawData) {
+      if (!rawData || typeof rawData !== 'object') return null;
+      if (!rawData.state || typeof rawData.state !== 'object' || !Array.isArray(rawData.masterRoster)) {
+        return null;
+      }
+
+      const normalizedState = {
+        ...defaultState,
+        ...rawData.state,
+        tieBreakPriorityOrder: normalizeTieBreakPriorityOrder(rawData.state.tieBreakPriorityOrder),
+        tournamentName: rawData.state.tournamentName || getDefaultTournamentName()
+      };
+
+      const normalizedGreens = (Array.isArray(rawData.priorityGreens) && rawData.priorityGreens.length > 0)
+        ? rawData.priorityGreens
+        : priorityGreens;
+
+      const normalizedRoster = Array.from({ length: 160 }, (_, idx) => {
+        const row = Array.isArray(rawData.masterRoster[idx]) ? rawData.masterRoster[idx] : [];
+        return [
+          row[0] || '',
+          row[1] || '',
+          row[2] || '',
+          row[3] || ''
+        ];
+      });
+
+      return {
+        state: normalizedState,
+        priorityGreens: normalizedGreens,
+        masterRoster: normalizedRoster,
+        minVisibleRosterRows: rawData.minVisibleRosterRows || 10,
+        matchResultStore: (rawData.matchResultStore && typeof rawData.matchResultStore === 'object') ? rawData.matchResultStore : {},
+        modeScorecardStore: (rawData.modeScorecardStore && typeof rawData.modeScorecardStore === 'object') ? rawData.modeScorecardStore : {},
+        tieBreakPlayoffStore: (rawData.tieBreakPlayoffStore && typeof rawData.tieBreakPlayoffStore === 'object') ? rawData.tieBreakPlayoffStore : {}
+      };
+    }
+
+    function getConfiguredGreens() {
+      const configured = [];
+      if (Array.isArray(priorityGreens)) {
+        priorityGreens.forEach((pGreen) => {
+          const rawName = pGreen && pGreen.name ? pGreen.name.trim().toUpperCase() : '';
+          if (rawName !== '') {
+            const startR = Math.min(parseInt(pGreen.startRink, 10) || 1, parseInt(pGreen.endRink, 10) || 8);
+            const endR = Math.max(parseInt(pGreen.startRink, 10) || 1, parseInt(pGreen.endRink, 10) || 8);
+            const rinkCount = Math.max(1, endR - startR + 1);
+            configured.push({ name: rawName, startRink: startR, endRink: endR, rinkCount });
+          }
+        });
+      }
+      if (configured.length > 0) return configured;
+
+      const fallbackGreens = Math.max(1, parseInt(state.greensAvailable, 10) || 1);
+      const fallbackRinks = Math.max(1, parseInt(state.rinksPerGreen, 10) || 8);
+      const fallbackList = [];
+      for (let g = 1; g <= fallbackGreens; g++) {
+        fallbackList.push({
+          name: String.fromCharCode(64 + g),
+          startRink: 1,
+          endRink: fallbackRinks,
+          rinkCount: fallbackRinks
+        });
+      }
+      return fallbackList;
+    }
+
+    function getTotalConfiguredRinks() {
+      return getConfiguredGreens().reduce((sum, g) => sum + (g.rinkCount || 0), 0);
+    }
+
+    const tournamentRuleHelpers = {
+      isRoundRobin() {
+        return state.selectedTournamentFormat === 'roundRobin';
+      },
+      isKnockout() {
+        return state.selectedTournamentFormat === 'knockout';
+      },
+      isSectionKnockout() {
+        return state.selectedTournamentFormat === 'sectionKnockout';
+      },
+      isOptimizeTeams() {
+        return state.balancingMode === 'optimizeTeamNumbers';
+      },
+      isBestFit() {
+        return !!state.isBestFitActive;
+      }
+    };
 
     const FORMAT_SPECS = {
       singles: { name: 'Singles (1v1)', targetTeamSize: 1, bowlsPerPlayer: 4 },
@@ -879,9 +1257,6 @@
       one_end_play_off: { id: 'one_end_play_off', label: 'A 1 End Play Off' }
     };
 
-    /**
-     * Normalizes tie-break order so all 7 criteria exist and #1 remains locked to WINS.
-     */
     function normalizeTieBreakPriorityOrder(order) {
       const allKeys = Object.keys(TIE_BREAK_ITEMS);
       const list = Array.isArray(order) ? order.filter(k => allKeys.includes(k)) : [];
@@ -946,51 +1321,61 @@
       }
     });
 
+    document.addEventListener('keydown', (event) => {
+      if (event && event.key === 'Escape') {
+        closeTieBreakPriorityPopover();
+      }
+    });
+
     function renderTieBreakPriorityMenu() {
-      const container = document.getElementById('tieBreakPriorityList');
-      const summaryTextEl = document.getElementById('tieBreakPrioritySummaryText');
+      const listEl = document.getElementById('tieBreakPriorityList');
+      const summaryEl = document.getElementById('tieBreakPrioritySummaryText');
       const order = getActiveTieBreakOrder();
 
-      if (summaryTextEl) {
-        const secondKey = order[1] || 'points_differential';
-        const secondLabel = (TIE_BREAK_ITEMS[secondKey] && TIE_BREAK_ITEMS[secondKey].label) || 'POINTS Differential';
-        summaryTextEl.innerText = `1. WINS, 2. ${secondLabel}...`;
-        summaryTextEl.title = order
-          .map((k, i) => `${i + 1}. ${(TIE_BREAK_ITEMS[k] && TIE_BREAK_ITEMS[k].label) || k}`)
-          .join(' \u2192 ');
+      if (summaryEl) {
+        const topTwo = order.slice(0, 2).map((key, i) => {
+          const item = TIE_BREAK_ITEMS[key];
+          return `${i + 1}. ${item ? item.label : key}`;
+        });
+        summaryEl.innerText = `${topTwo.join(', ')}...`;
       }
 
-      if (!container) return;
-      container.innerHTML = '';
+      if (!listEl) return;
+      listEl.innerHTML = '';
 
       order.forEach((key, idx) => {
         const item = TIE_BREAK_ITEMS[key];
         if (!item) return;
-        const isLockedTop = idx === 0;
-        const canMoveUp = idx > 1;
-        const canMoveDown = idx > 0 && idx < order.length - 1;
+        const isLockedFirst = idx === 0;
+        const isFirstMovable = idx === 1;
+        const isLast = idx === order.length - 1;
 
         const row = document.createElement('div');
-        row.className = isLockedTop
-          ? 'flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-50/90 border border-emerald-300/90 text-[11px] font-extrabold text-emerald-950'
-          : 'flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-800';
+        row.className = isLockedFirst
+          ? 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs'
+          : 'flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs';
+
+        const upDisabled = isLockedFirst || isFirstMovable;
+        const downDisabled = isLockedFirst || isLast;
 
         row.innerHTML = `
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="w-4 h-4 rounded flex items-center justify-center text-[10px] font-black flex-shrink-0 ${isLockedTop ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-700'}">${idx + 1}</span>
-            <span class="truncate leading-tight" title="${item.label}">${item.label}</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="w-5 h-5 rounded-md ${isLockedFirst ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-white'} font-extrabold text-[10px] flex items-center justify-center flex-shrink-0">
+              ${idx + 1}
+            </span>
+            <span class="font-bold text-slate-800 truncate">${item.label}</span>
           </div>
-          <div class="flex items-center gap-0.5 flex-shrink-0">
-            ${isLockedTop
-              ? `<span class="text-[9px] font-bold uppercase text-emerald-700 px-1" title="Top priority is locked to WINS"><i class="ph-bold ph-lock-simple"></i></span>`
+          <div class="flex items-center gap-1 flex-shrink-0">
+            ${isLockedFirst
+              ? '<span class="text-[10px] font-bold text-emerald-700 px-1.5 py-0.5">Locked</span>'
               : `
-                <button type="button" onclick="moveTieBreakPriorityItem(${idx}, -1)" ${canMoveUp ? '' : 'disabled'}
-                  class="w-5 h-5 rounded border border-slate-200 flex items-center justify-center transition ${canMoveUp ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer' : 'bg-slate-100 text-slate-300 cursor-not-allowed'}"
+                <button type="button" ${upDisabled ? 'disabled' : `onclick="moveTieBreakPriorityItem(${idx}, -1)"`}
+                  class="w-6 h-6 rounded-md border border-slate-300 bg-white flex items-center justify-center text-slate-700 ${upDisabled ? 'opacity-35 cursor-not-allowed' : 'hover:bg-slate-100 active:bg-slate-200'}"
                   title="Move up">
                   <i class="ph-bold ph-caret-up text-[10px]"></i>
                 </button>
-                <button type="button" onclick="moveTieBreakPriorityItem(${idx}, 1)" ${canMoveDown ? '' : 'disabled'}
-                  class="w-5 h-5 rounded border border-slate-200 flex items-center justify-center transition ${canMoveDown ? 'bg-slate-50 hover:bg-slate-100 text-slate-700 cursor-pointer' : 'bg-slate-100 text-slate-300 cursor-not-allowed'}"
+                <button type="button" ${downDisabled ? 'disabled' : `onclick="moveTieBreakPriorityItem(${idx}, 1)"`}
+                  class="w-6 h-6 rounded-md border border-slate-300 bg-white flex items-center justify-center text-slate-700 ${downDisabled ? 'opacity-35 cursor-not-allowed' : 'hover:bg-slate-100 active:bg-slate-200'}"
                   title="Move down">
                   <i class="ph-bold ph-caret-down text-[10px]"></i>
                 </button>
@@ -998,7 +1383,7 @@
             }
           </div>
         `;
-        container.appendChild(row);
+        listEl.appendChild(row);
       });
     }
 
@@ -1035,26 +1420,10 @@
       { key: 'singles', spec: FORMAT_SPECS.singles, priorityRank: 5 }
     ];
 
-    // Returns total configured rinks across available priority greens (or fallback greens/rinks).
     function getTotalAvailableRinkCountForBestFit() {
-      let rinkCount = 0;
-      if (Array.isArray(priorityGreens)) {
-        priorityGreens.forEach((pGreen) => {
-          const rawName = pGreen && pGreen.name ? pGreen.name.trim().toUpperCase() : '';
-          if (rawName !== '') {
-            const startR = Math.min(parseInt(pGreen.startRink, 10) || 1, parseInt(pGreen.endRink, 10) || 8);
-            const endR = Math.max(parseInt(pGreen.startRink, 10) || 1, parseInt(pGreen.endRink, 10) || 8);
-            rinkCount += Math.max(1, endR - startR + 1);
-          }
-        });
-      }
-      if (rinkCount > 0) return rinkCount;
-      const fallbackGreens = Math.max(1, parseInt(state.greensAvailable, 10) || 1);
-      const fallbackRinks = Math.max(1, parseInt(state.rinksPerGreen, 10) || 8);
-      return fallbackGreens * fallbackRinks;
+      return getTotalConfiguredRinks();
     }
 
-    // Estimates total rink-shortage bye slots across all rounds for a Round Robin + Optimize Team Numbers candidate.
     function estimateRoundRobinRinkShortageByeSlots(solution) {
       if (!solution || !Array.isArray(solution.activeTeams)) return 0;
       const totalRounds = Math.max(1, parseInt(state.selectedRounds, 10) || 3);
@@ -1187,7 +1556,6 @@
       );
     }
 
-    // Returns max bowlers per team: 5 when Optimize Team Numbers is selected, 4 when Standard Byes is selected.
     function getMaxTeamBowlersCap() {
       return state.balancingMode === 'optimizeTeamNumbers' ? 5 : 4;
     }
@@ -1294,14 +1662,8 @@
       const minQ = Math.max(minActiveTeams, minQByCap, minQByBowls, 2);
       const maxQ = Math.min(160, totalBowlers);
 
-      // Dedicated Round Robin + Optimize Team Numbers solver:
-      // Uses remainder (totalBowlers % targetSize) and bowlers from other teams to form an even
-      // total number of active teams (increasing or decreasing fullTeamsCount, or forming extra teams
-      // from remainder + bowlers from other teams), enforcing |size - targetSize| <= 1 and
-      // alteredActiveTeams <= floor(activeCount * 0.8), with a single bye as penultimate fallback.
       if (isRoundRobin && effectiveMode === 'optimizeTeamNumbers' && targetSize >= 2 && targetSize <= 4) {
         const fullTeamsCount = Math.floor(totalBowlers / targetSize);
-        const rem = totalBowlers % targetSize;
         const rrOptimizeCandidates = [];
 
         function evaluateRoundRobinOptimizeOption(activeCounts, byeCount, tier, strategyLabel, changesCount) {
@@ -1317,7 +1679,6 @@
           const totalTeamsCount = activeCount + byeCount;
           if (totalTeamsCount <= 0 || totalTeamsCount % 2 !== 0) return;
 
-          // Rule: No more than 80% of all active teams can be altered.
           if (alteredTeamsCount > Math.floor(activeCount * 0.8)) return;
 
           const teams = activeCounts.map((count, idx) => {
@@ -1370,9 +1731,6 @@
           });
         }
 
-        // Builds an active roster of size `targetActiveCount` by adjusting teams within
-        // [targetSize - 1, targetSize + 1] (absorbing bowlers into other teams when decreasing
-        // fullTeamsCount, or adding bowlers to remainder to form extra teams when increasing).
         function buildCountsForTargetActiveCount(targetActiveCount) {
           if (targetActiveCount < minActiveTeams) return null;
           const minTeamSize = Math.max(1, targetSize - 1);
@@ -1387,8 +1745,6 @@
           );
           let sum = counts.reduce((acc, c) => acc + c, 0);
 
-          // If decreasing fullTeamsCount, absorb bowlers from dropped/trimmed teams up to maxTeamSize
-          // before spreading remaining bowlers evenly so fewer teams are altered overall.
           if (sum < totalBowlers) {
             for (let i = 0; i < targetActiveCount && sum < totalBowlers; i++) {
               while (counts[i] < maxTeamSize && sum < totalBowlers && isTeamBowlAndBowlerValid(formatKey, counts[i] + 1)) {
@@ -1398,8 +1754,6 @@
             }
           }
 
-          // If increasing fullTeamsCount (forming extra team(s) with remainder + other bowlers),
-          // trim down to minTeamSize only as much as needed so the fewest teams are altered.
           if (sum > totalBowlers) {
             for (let i = targetActiveCount - 1; i >= 0 && sum > totalBowlers; i--) {
               while (counts[i] > minTeamSize && sum > totalBowlers && isTeamBowlAndBowlerValid(formatKey, counts[i] - 1)) {
@@ -1412,8 +1766,6 @@
           return sum === totalBowlers ? counts : null;
         }
 
-        // Tier 1: Even total number of active teams without byes (decreasing or increasing fullTeamsCount,
-        // or adding extra teams using remainder + bowlers from other teams).
         for (let k = Math.max(minActiveTeams, fullTeamsCount - 2); k <= fullTeamsCount + 3; k++) {
           if (k % 2 === 0) {
             const counts = buildCountsForTargetActiveCount(k);
@@ -1429,8 +1781,6 @@
           }
         }
 
-        // Tier 2 (Penultimate Option): Add 1 Bye to make total slots (activeCount + 1) even
-        // while keeping every active team within targetSize ± 1 and altered teams <= 80%.
         if (rrOptimizeCandidates.length === 0) {
           for (let k = Math.max(minActiveTeams, fullTeamsCount - 2); k <= fullTeamsCount + 3; k++) {
             const counts = buildCountsForTargetActiveCount(k);
@@ -1702,7 +2052,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 178,
+          version: 183,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -1712,7 +2062,7 @@
           modeScorecardStore: modeScorecardStore,
           tieBreakPlayoffStore: tieBreakPlayoffStore
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        saveTournamentSnapshot(payload);
       } catch (err) {
         console.warn('LocalStorage save failed:', err);
       }
@@ -1720,21 +2070,17 @@
 
     function loadAppStateFromLocalStorage() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return false;
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.state && Array.isArray(parsed.masterRoster)) {
-          state = { ...defaultState, ...parsed.state };
-          state.tieBreakPriorityOrder = normalizeTieBreakPriorityOrder(state.tieBreakPriorityOrder);
-          if (!state.tournamentName) state.tournamentName = getDefaultTournamentName();
-          if (Array.isArray(parsed.priorityGreens) && parsed.priorityGreens.length > 0) {
-            priorityGreens = parsed.priorityGreens;
-          }
-          masterRoster = parsed.masterRoster;
-          minVisibleRosterRows = parsed.minVisibleRosterRows || 10;
-          matchResultStore = parsed.matchResultStore || {};
-          modeScorecardStore = parsed.modeScorecardStore || {};
-          tieBreakPlayoffStore = parsed.tieBreakPlayoffStore || {};
+        const parsed = loadTournamentSnapshot();
+        if (!parsed) return false;
+        const normalized = normalizeLoadedState(parsed);
+        if (normalized) {
+          state = normalized.state;
+          priorityGreens = normalized.priorityGreens;
+          masterRoster = normalized.masterRoster;
+          minVisibleRosterRows = normalized.minVisibleRosterRows;
+          matchResultStore = normalized.matchResultStore;
+          modeScorecardStore = normalized.modeScorecardStore;
+          tieBreakPlayoffStore = normalized.tieBreakPlayoffStore;
           defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
 
           const titleInput = document.getElementById('tournamentNameInput');
@@ -1998,14 +2344,11 @@
     }
 
     function printCurrentScheduleView() {
-      window.print();
+      platformAdapters.printView();
     }
 
     function setScheduleView(mode) {
-      if (mode === 'tabs' && state.selectedTournamentFormat !== 'roundRobin') return;
-      state.viewMode = mode;
-      syncTournamentFormatViewVisibility();
-      saveAppStateToLocalStorage();
+      return appStateActions.setScheduleView(mode);
     }
 
     function adjustBowlers(delta) {
@@ -2020,56 +2363,33 @@
     }
 
     function setBalancingMode(mode) {
-      if (state.selectedTournamentFormat === 'sectionKnockout' && mode === 'optimizeTeamNumbers') {
-        return;
-      }
-      state.balancingMode = mode;
-      syncBalancingModeUI();
-      updateUI();
-      saveAppStateToLocalStorage();
+      return appStateActions.setBalancingMode(mode);
     }
 
     function onFormatChange() {
       const selectEl = document.getElementById('formatSelect');
       if (!selectEl) return;
-      if (selectEl.value === 'bestFit') {
-        state.isBestFitActive = true;
-      } else {
-        state.isBestFitActive = false;
-        state.selectedFormat = selectEl.value;
-      }
-      updateUI();
-      saveAppStateToLocalStorage();
+      appStateActions.setMatchFormatSelection(selectEl.value);
     }
 
     function onTournamentFormatChange() {
       const tFormatEl = document.getElementById('tournamentFormatSelect');
       if (tFormatEl) {
-        state.selectedTournamentFormat = tFormatEl.value;
-        saveAppStateToLocalStorage();
-        updateUI();
+        appStateActions.setTournamentFormat(tFormatEl.value);
       }
     }
 
     function onSectionSizeChange() {
       const sSizeEl = document.getElementById('sectionSizeSelect');
       if (sSizeEl) {
-        state.selectedSectionSize = sSizeEl.value;
-        const parsedSize = parseInt(sSizeEl.value, 10);
-        if (!isNaN(parsedSize) && parsedSize >= 6) {
-          showSectionSizeWarningModal();
-        }
-        saveAppStateToLocalStorage();
-        updateUI();
+        appStateActions.setSectionSize(sSizeEl.value);
       }
     }
 
     function onSectionQualifyingChange() {
       const sQualEl = document.getElementById('sectionQualifyingSelect');
       if (sQualEl) {
-        state.selectedSectionQualifying = sQualEl.value;
-        saveAppStateToLocalStorage();
-        updateUI();
+        appStateActions.setSectionQualifying(sQualEl.value);
       }
     }
 
@@ -2077,9 +2397,7 @@
       if (state.selectedTournamentFormat === 'roundRobin') return;
       const lifeSysEl = document.getElementById('lifeSystemSelect');
       if (lifeSysEl) {
-        state.selectedLifeSystem = lifeSysEl.value;
-        saveAppStateToLocalStorage();
-        updateUI();
+        appStateActions.setLifeSystem(lifeSysEl.value);
       }
     }
 
@@ -2087,9 +2405,7 @@
       if (state.selectedTournamentFormat === 'sectionKnockout') {
         const transEl = document.getElementById('sectionBracketTransitionSelect');
         if (transEl) {
-          state.selectedSectionBracketTransition = transEl.value;
-          saveAppStateToLocalStorage();
-          updateUI();
+          appStateActions.setSectionBracketTransition(transEl.value);
         }
       }
     }
@@ -2097,94 +2413,35 @@
     function onMatchPointsChange() {
       const matchPointsEl = document.getElementById('matchPointsSelect');
       if (matchPointsEl) {
-        state.selectedMatchPoints = matchPointsEl.value;
-        saveAppStateToLocalStorage();
-        updateUI();
+        appStateActions.setMatchPoints(matchPointsEl.value);
       }
     }
 
     function onSinglesRaceToChange(val) {
-      if (state.selectedFormat !== 'singles') return;
-      const parsed = parseInt(val, 10);
-      if (!isNaN(parsed) && parsed >= 1 && parsed <= 50) {
-        state.singlesRaceTo = parsed;
-        updateEstimatedMatchTime();
-        saveAppStateToLocalStorage();
-      }
+      return appStateActions.setSinglesRaceTo(val);
     }
 
     function onSinglesRaceToBlur(inputEl) {
-      if (state.selectedFormat !== 'singles') return;
-      let parsed = parseInt(inputEl.value, 10);
-      if (isNaN(parsed) || parsed < 1) parsed = 21;
-      if (parsed > 50) parsed = 50;
-      inputEl.value = parsed;
-      state.singlesRaceTo = parsed;
-      updateEstimatedMatchTime();
-      saveAppStateToLocalStorage();
+      return appStateActions.normalizeSinglesRaceToInput(inputEl);
     }
 
     function onRoundsChange() {
       if (state.selectedTournamentFormat === 'knockout' || state.selectedTournamentFormat === 'sectionKnockout') return;
       const roundsEl = document.getElementById('roundsSelect');
       if (roundsEl) {
-        state.selectedRounds = parseInt(roundsEl.value, 10) || 3;
-        updateUI();
-        saveAppStateToLocalStorage();
+        appStateActions.setRounds(roundsEl.value);
       }
     }
 
     function onEndsChange() {
       const endsEl = document.getElementById('endsSelect');
       if (endsEl) {
-        state.selectedEnds = parseInt(endsEl.value, 10) || 8;
-        updateUI();
-        saveAppStateToLocalStorage();
+        appStateActions.setEnds(endsEl.value);
       }
     }
 
     function resetAllAppData() {
-      state = {
-        ...defaultState,
-        tieBreakPriorityOrder: normalizeTieBreakPriorityOrder(defaultState.tieBreakPriorityOrder),
-        tournamentName: getDefaultTournamentName()
-      };
-      priorityGreens = [
-        { name: 'A', startRink: 1, endRink: 8 },
-        { name: '', startRink: 1, endRink: 8 },
-        { name: '', startRink: 1, endRink: 8 }
-      ];
-      masterRoster = Array.from({ length: 160 }, () => ['', '', '', '']);
-      minVisibleRosterRows = 10;
-      matchResultStore = {};
-      modeScorecardStore = {};
-      tieBreakPlayoffStore = {};
-      lastDismissedTieBreakSignature = '';
-      activeTieBreakSignature = '';
-
-      const titleInput = document.getElementById('tournamentNameInput');
-      if (titleInput) titleInput.value = state.tournamentName;
-      const bowlersVal = document.getElementById('bowlersValue');
-      if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
-      const selectEl = document.getElementById('formatSelect');
-      if (selectEl) selectEl.value = state.selectedFormat;
-      const tFormatEl = document.getElementById('tournamentFormatSelect');
-      if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat;
-      const roundsEl = document.getElementById('roundsSelect');
-      if (roundsEl) roundsEl.value = state.selectedRounds;
-      const endsEl = document.getElementById('endsSelect');
-      if (endsEl) endsEl.value = state.selectedEnds;
-      const matchPointsEl = document.getElementById('matchPointsSelect');
-      if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints;
-      const singlesRaceToEl = document.getElementById('singlesRaceToInput');
-      if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo;
-      const lifeSysEl = document.getElementById('lifeSystemSelect');
-      if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem;
-
-      renderPriorityGreensTable();
-      renderTieBreakPriorityMenu();
-      updateUI();
-      saveAppStateToLocalStorage();
+      return appStateActions.resetAll();
     }
 
     function clearAllRosterNames() {
@@ -2208,37 +2465,31 @@
 
     function exportFullTournamentJSON() {
       try {
+        saveAppStateToLocalStorage();
+        const rawSnapshot = loadTournamentSnapshot();
+        const normalized = normalizeLoadedState(rawSnapshot);
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 178,
+          version: 183,
           exportDate: new Date().toISOString(),
-          state: state,
-          priorityGreens: priorityGreens,
-          masterRoster: masterRoster,
-          minVisibleRosterRows: minVisibleRosterRows,
-          matchResultStore: matchResultStore,
-          modeScorecardStore: modeScorecardStore,
-          tieBreakPlayoffStore: tieBreakPlayoffStore
+          state: normalized ? normalized.state : state,
+          priorityGreens: normalized ? normalized.priorityGreens : priorityGreens,
+          masterRoster: normalized ? normalized.masterRoster : masterRoster,
+          minVisibleRosterRows: normalized ? normalized.minVisibleRosterRows : minVisibleRosterRows,
+          matchResultStore: normalized ? normalized.matchResultStore : matchResultStore,
+          modeScorecardStore: normalized ? normalized.modeScorecardStore : modeScorecardStore,
+          tieBreakPlayoffStore: normalized ? normalized.tieBreakPlayoffStore : tieBreakPlayoffStore
         };
 
         const jsonStr = JSON.stringify(payload, null, 2);
-        const encodedUri = 'data:application/json;charset=utf-8,' + encodeURIComponent(jsonStr);
         const safeName = (state.tournamentName || getDefaultTournamentName())
           .replace(/[^a-zA-Z0-9_-]/g, '_')
           .slice(0, 15);
 
-        const downloadAnchor = document.createElement('a');
-        downloadAnchor.setAttribute('href', encodedUri);
-        downloadAnchor.setAttribute('download', `${safeName}.json`);
-        downloadAnchor.style.display = 'none';
-        document.body.appendChild(downloadAnchor);
-        downloadAnchor.click();
-
-        setTimeout(() => {
-          if (downloadAnchor.parentNode) {
-            downloadAnchor.parentNode.removeChild(downloadAnchor);
-          }
-        }, 10);
+        const exported = platformAdapters.exportJson(`${safeName}.json`, jsonStr);
+        if (!exported) {
+          showImportStatus('Unable to export tournament file in this browser context.', true);
+        }
       } catch (err) {
         showImportStatus('Unable to export tournament file in this browser context.', true);
       }
@@ -2256,64 +2507,67 @@
       const file = event && event.target && event.target.files ? event.target.files[0] : null;
       if (!file) return;
 
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        try {
-          const parsed = JSON.parse(e.target.result);
-          if (parsed && parsed.state && Array.isArray(parsed.masterRoster)) {
-            state = { ...defaultState, ...parsed.state };
-            state.tieBreakPriorityOrder = normalizeTieBreakPriorityOrder(state.tieBreakPriorityOrder);
-            if (Array.isArray(parsed.priorityGreens) && parsed.priorityGreens.length > 0) {
-              priorityGreens = parsed.priorityGreens;
+      platformAdapters.readJsonFile(
+        file,
+        function (parsed) {
+          try {
+            const normalized = normalizeLoadedState(parsed);
+            if (normalized) {
+              state = normalized.state;
+              priorityGreens = normalized.priorityGreens;
+              masterRoster = normalized.masterRoster;
+              minVisibleRosterRows = normalized.minVisibleRosterRows;
+              matchResultStore = normalized.matchResultStore;
+              modeScorecardStore = normalized.modeScorecardStore;
+              tieBreakPlayoffStore = normalized.tieBreakPlayoffStore;
+              defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
+              lastDismissedTieBreakSignature = '';
+              activeTieBreakSignature = '';
+
+              const titleInput = document.getElementById('tournamentNameInput');
+              if (titleInput) titleInput.value = state.tournamentName || '';
+              const bowlersVal = document.getElementById('bowlersValue');
+              if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
+              const selectEl = document.getElementById('formatSelect');
+              if (selectEl) selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
+              const tFormatEl = document.getElementById('tournamentFormatSelect');
+              if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat || 'roundRobin';
+              const sSizeEl = document.getElementById('sectionSizeSelect');
+              if (sSizeEl) sSizeEl.value = state.selectedSectionSize || 'bestMatch';
+              const sQualEl = document.getElementById('sectionQualifyingSelect');
+              if (sQualEl) sQualEl.value = state.selectedSectionQualifying || 'top2';
+              const lifeSysEl = document.getElementById('lifeSystemSelect');
+              if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
+              const transEl = document.getElementById('sectionBracketTransitionSelect');
+              if (transEl) transEl.value = state.selectedSectionBracketTransition || 'random';
+              const matchPointsEl = document.getElementById('matchPointsSelect');
+              if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints || '3_1';
+              const singlesRaceToEl = document.getElementById('singlesRaceToInput');
+              if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo || 21;
+              const roundsEl = document.getElementById('roundsSelect');
+              if (roundsEl) roundsEl.value = state.selectedRounds;
+              const endsEl = document.getElementById('endsSelect');
+              if (endsEl) endsEl.value = state.selectedEnds || 8;
+
+              renderPriorityGreensTable();
+              renderTieBreakPriorityMenu();
+              saveAppStateToLocalStorage();
+              updateUI();
+              showImportStatus(`Imported tournament "${state.tournamentName || 'Tournament'}" successfully.`);
+            } else {
+              showImportStatus('The selected file does not contain valid tournament data.', true);
             }
-            masterRoster = parsed.masterRoster;
-            minVisibleRosterRows = parsed.minVisibleRosterRows || 10;
-            matchResultStore = parsed.matchResultStore || {};
-            modeScorecardStore = parsed.modeScorecardStore || {};
-            tieBreakPlayoffStore = parsed.tieBreakPlayoffStore || {};
-            defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
-            lastDismissedTieBreakSignature = '';
-            activeTieBreakSignature = '';
-
-            const titleInput = document.getElementById('tournamentNameInput');
-            if (titleInput) titleInput.value = state.tournamentName || '';
-            const bowlersVal = document.getElementById('bowlersValue');
-            if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
-            const selectEl = document.getElementById('formatSelect');
-            if (selectEl) selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
-            const tFormatEl = document.getElementById('tournamentFormatSelect');
-            if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat || 'roundRobin';
-            const sSizeEl = document.getElementById('sectionSizeSelect');
-            if (sSizeEl) sSizeEl.value = state.selectedSectionSize || 'bestMatch';
-            const sQualEl = document.getElementById('sectionQualifyingSelect');
-            if (sQualEl) sQualEl.value = state.selectedSectionQualifying || 'top2';
-            const lifeSysEl = document.getElementById('lifeSystemSelect');
-            if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
-            const transEl = document.getElementById('sectionBracketTransitionSelect');
-            if (transEl) transEl.value = state.selectedSectionBracketTransition || 'random';
-            const matchPointsEl = document.getElementById('matchPointsSelect');
-            if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints || '3_1';
-            const singlesRaceToEl = document.getElementById('singlesRaceToInput');
-            if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo || 21;
-            const roundsEl = document.getElementById('roundsSelect');
-            if (roundsEl) roundsEl.value = state.selectedRounds;
-            const endsEl = document.getElementById('endsSelect');
-            if (endsEl) endsEl.value = state.selectedEnds || 8;
-
-            renderPriorityGreensTable();
-            renderTieBreakPriorityMenu();
-            saveAppStateToLocalStorage();
-            updateUI();
-            showImportStatus(`Imported tournament "${state.tournamentName || 'Tournament'}" successfully.`);
-          } else {
-            showImportStatus('The selected file does not contain valid tournament data.', true);
+          } catch (err) {
+            showImportStatus('Could not parse the selected file. Please ensure it is a valid JSON tournament backup file.', true);
+          } finally {
+            if (event && event.target) event.target.value = '';
           }
-        } catch (err) {
-          showImportStatus('Could not parse the selected file. Please ensure it is a valid JSON tournament backup file.', true);
+        },
+        function () {
+          showImportStatus('Could not read the selected file.', true);
+          if (event && event.target) event.target.value = '';
         }
-      };
-      reader.readAsText(file);
-      if (event.target) event.target.value = '';
+      );
     }
 
     function getTeamLabel(index) {
@@ -2570,7 +2824,7 @@
         try {
           selectionStart = activeEl.selectionStart;
           selectionEnd = activeEl.selectionEnd;
-        } catch (e) {}
+        } catch (err) {}
       }
 
       let lastFilledRow = -1;
@@ -2625,7 +2879,7 @@
           restoredInput.focus();
           try {
             restoredInput.setSelectionRange(selectionStart, selectionEnd);
-          } catch (e) {}
+          } catch (err) {}
         }
       }
     }
@@ -2726,44 +2980,23 @@
       const distinctGreens = new Set();
       const orderedGreens = [];
       const slotsByGreen = {};
-      priorityGreens.forEach((pGreen) => {
-        const rawName = pGreen.name ? pGreen.name.trim().toUpperCase() : '';
-        if (rawName !== '') {
-          if (!slotsByGreen[rawName]) {
-            slotsByGreen[rawName] = [];
-            orderedGreens.push(rawName);
-          }
-          const startR = Math.min(pGreen.startRink || 1, pGreen.endRink || 8);
-          const endR = Math.max(pGreen.startRink || 1, pGreen.endRink || 8);
-          for (let r = startR; r <= endR; r++) {
-            const slotObj = { green: rawName, rink: r };
-            availableRinkSlots.push(slotObj);
-            slotsByGreen[rawName].push(slotObj);
-            distinctGreens.add(rawName);
-          }
+      getConfiguredGreens().forEach((g) => {
+        const rawName = g.name;
+        if (!slotsByGreen[rawName]) {
+          slotsByGreen[rawName] = [];
+          orderedGreens.push(rawName);
+        }
+        for (let r = g.startRink; r <= g.endRink; r++) {
+          const slotObj = { green: rawName, rink: r };
+          availableRinkSlots.push(slotObj);
+          slotsByGreen[rawName].push(slotObj);
+          distinctGreens.add(rawName);
         }
       });
-
-      if (availableRinkSlots.length === 0) {
-        for (let g = 1; g <= (state.greensAvailable || 1); g++) {
-          const greenLabel = String.fromCharCode(64 + g);
-          distinctGreens.add(greenLabel);
-          orderedGreens.push(greenLabel);
-          slotsByGreen[greenLabel] = [];
-          for (let r = 1; r <= (state.rinksPerGreen || 8); r++) {
-            const slotObj = { green: greenLabel, rink: r };
-            availableRinkSlots.push(slotObj);
-            slotsByGreen[greenLabel].push(slotObj);
-          }
-        }
-      }
 
       const hasMultipleGreens = distinctGreens.size > 1;
       const totalAvailableRinks = Math.max(1, availableRinkSlots.length);
 
-      // Determines how many greens to open in a Round Robin round: starts with the first green
-      // and opens additional greens in priority order only when matches exceed currently opened rink
-      // capacity, stopping once opened greens have fewer or equal matches than opened rinks.
       function selectActiveGreensForRoundRobin(matchCount) {
         if (matchCount <= 0 || orderedGreens.length === 0) return [];
         const active = [orderedGreens[0]];
@@ -2780,8 +3013,6 @@
         return active;
       }
 
-      // Computes balanced target match counts across active greens when multiple greens are triggered,
-      // respecting each green's available rink count.
       function computeTargetCountsPerGreen(matchCount, activeGreenList) {
         const targets = {};
         activeGreenList.forEach(g => { targets[g] = 0; });
@@ -2932,7 +3163,6 @@
       const unpairedByeCount = {};
       const totalByeCount = {};
       const lastUnpairedByeRoundByTeam = {};
-      let lastUnpairedByeRotationList = [];
       activeTeamLabels.forEach(lbl => {
         completedRoundsCount[lbl] = 0;
         unpairedByeCount[lbl] = 0;
@@ -3000,7 +3230,6 @@
       function pickTeamForUnpairedBye(candidates, roundNum) {
         if (!candidates || candidates.length === 0) return null;
 
-        // Filter out the previously selected unpaired-bye team whenever any other candidate exists
         const nonRepeatingPool = candidates.filter(c => c.label !== lastSelectedUnpairedByeTeam);
         const pool = nonRepeatingPool.length > 0 ? nonRepeatingPool : candidates;
 
@@ -3117,7 +3346,6 @@
               multiGreenBalancePenalty += (greenVisitsA * 100) + (greenVisitsB * 100);
             }
 
-            // Preserve priority order (startRink to endRink) as tie-breaker while avoiding repeat rinks
             const priorityOrderPenalty = slotIdx * 0.01;
             const totalPenalty = sameRinkPenalty + multiGreenBalancePenalty + priorityOrderPenalty;
             if (totalPenalty < bestPenalty) {
@@ -3224,7 +3452,8 @@
 
     function getTeamScheduleBadge(teamLabel) {
       const scheduleItems = [];
-      (state.schedule || []).forEach((roundFixtures) => {
+      const currentSchedule = Array.isArray(state.schedule) ? state.schedule : [];
+      currentSchedule.forEach((roundFixtures) => {
         roundFixtures.forEach(m => {
           if (!m.isBye && (m.teamA.label === teamLabel || m.teamB.label === teamLabel)) {
             scheduleItems.push({ round: m.round, green: m.greenNumber, rink: m.rinkNumber });
@@ -3556,8 +3785,9 @@
       if (!container) return;
       container.innerHTML = '';
 
+      const currentSchedule = Array.isArray(state.schedule) ? state.schedule : [];
       const activeTeamsMap = new Map();
-      (state.schedule || []).forEach(roundFixtures => {
+      currentSchedule.forEach(roundFixtures => {
         roundFixtures.forEach(f => {
           if (f.teamA && f.teamA.label !== 'BYE_DUMMY') {
             activeTeamsMap.set(f.teamA.label, f.teamA);
@@ -3702,177 +3932,13 @@
     }
 
     function calculateSectionPlayTeams() {
-      if (isCurrentDrawUnresolved || !currentDrawResolution || !currentDrawResolution.solution) {
+      if (isCurrentDrawUnresolved || !currentDrawResolution) {
         return [];
       }
-      return currentDrawResolution.solution.activeTeams || [];
-    }
-
-    function calculateAdjustedSectionQualifyingSpots(totalTeamsCount, numSections, baseQualPerSection) {
-      const validTargets = [2, 4, 8, 16, 32, 64, 128, 256];
-      const minRequiredSpots = Math.max(2, numSections);
-
-      let targetTotalSpots = validTargets.find(t => t >= minRequiredSpots && t <= totalTeamsCount);
-      if (targetTotalSpots === undefined) {
-        const belowTargets = validTargets.filter(t => t <= totalTeamsCount);
-        targetTotalSpots = belowTargets.length > 0 ? belowTargets[belowTargets.length - 1] : Math.min(2, totalTeamsCount);
+      if (currentDrawResolution.solution && Array.isArray(currentDrawResolution.solution.activeTeams)) {
+        return currentDrawResolution.solution.activeTeams;
       }
-
-      const basePerSection = Math.floor(targetTotalSpots / numSections);
-      const extraSpots = targetTotalSpots % numSections;
-      const perSectionSpots = [];
-
-      for (let s = 0; s < numSections; s++) {
-        perSectionSpots.push(basePerSection + (s < extraSpots ? 1 : 0));
-      }
-
-      return { targetTotalSpots, perSectionSpots };
-    }
-
-    function getResolvedSectionQualifyingAllocations(sectionsStandings = null, triggeredTieBreaks = null) {
-      const teams = calculateSectionPlayTeams();
-      const allTeamsCount = teams.length;
-      const sectionSize = resolveEffectiveSectionSize(allTeamsCount);
-      const qualMap = { top1: 1, top2: 2, top3: 3, top4: 4 };
-      const qualCount = Math.min(sectionSize, qualMap[state.selectedSectionQualifying] || 2);
-      const numSections = Math.max(1, Math.ceil(allTeamsCount / sectionSize));
-      const { targetTotalSpots, perSectionSpots } = calculateAdjustedSectionQualifyingSpots(allTeamsCount, numSections, qualCount);
-
-      const standings = Array.isArray(sectionsStandings) ? sectionsStandings : getSectionPlayStandingsBySection();
-      const allSectionsPool = standings.reduce((acc, sec) => acc.concat(sec.rankedTeams || []), []);
-      const tieBreaks = Array.isArray(triggeredTieBreaks) ? triggeredTieBreaks : getTriggeredSectionPlayTieBreaks();
-      const tieBreakBySection = {};
-      tieBreaks.forEach(tb => {
-        tieBreakBySection[tb.sectionLetter] = tb;
-      });
-
-      const resolvedPerSectionSpots = perSectionSpots.map(v => v || 0);
-      const sectionEffectiveEntries = [];
-      const nonQualifiedPool = [];
-      let allSectionsComplete = standings.length > 0;
-      let allPlayoffsComplete = true;
-      let anyResultEntered = false;
-      let allocatedSpotsCount = 0;
-
-      for (let s = 0; s < numSections; s++) {
-        const secStanding = standings[s];
-        const sectionLetter = secStanding ? secStanding.sectionLetter : String.fromCharCode(65 + s);
-        const rankedEntries = secStanding ? secStanding.rankedTeams : [];
-        if (!secStanding || !secStanding.allResultsEntered) {
-          allSectionsComplete = false;
-        }
-        if (rankedEntries.some(e => e.matchPts > 0 || e.wins > 0 || e.draws > 0 || e.losses > 0 || e.ptsFor > 0 || e.ptsAgainst > 0 || e.endsWon > 0)) {
-          anyResultEntered = true;
-        }
-
-        let effectiveRankedEntries = rankedEntries;
-        const tbInfo = tieBreakBySection[sectionLetter];
-        if (tbInfo && secStanding && secStanding.allResultsEntered) {
-          const rankedPlayoffTied = getRankedTiedTeamsAfterPlayoff(tbInfo);
-          const tiedSet = new Set(tbInfo.tiedLabels);
-          const hasCompletePlayoffResults = rankedPlayoffTied.length > 0 && rankedPlayoffTied.every(item => item.allPlayoffsComplete);
-          if (!hasCompletePlayoffResults) {
-            allPlayoffsComplete = false;
-          }
-          let playoffCursor = 0;
-          effectiveRankedEntries = rankedEntries.map(entry => {
-            if (tiedSet.has(entry.team.label) && playoffCursor < rankedPlayoffTied.length) {
-              const replacement = rankedPlayoffTied[playoffCursor];
-              playoffCursor += 1;
-              if (!hasCompletePlayoffResults) {
-                return {
-                  ...replacement,
-                  pendingPlayoffTie: true
-                };
-              }
-              return replacement;
-            }
-            return entry;
-          });
-        }
-
-        sectionEffectiveEntries.push(effectiveRankedEntries);
-      }
-
-      const qualificationDetermined = allSectionsComplete && allPlayoffsComplete;
-
-      const sectionCountForTeam = {};
-      sectionEffectiveEntries.forEach((entries, sIdx) => {
-        const secStanding = standings[sIdx];
-        const realCount = secStanding ? secStanding.rankedTeams.length : entries.length;
-        entries.forEach(entry => {
-          sectionCountForTeam[entry.team.label] = realCount;
-        });
-      });
-
-      for (let s = 0; s < numSections; s++) {
-        const entries = sectionEffectiveEntries[s] || [];
-        const baseSpots = resolvedPerSectionSpots[s] || 0;
-        for (let idx = 0; idx < entries.length; idx++) {
-          const entry = entries[idx];
-          const canAutoQualify = qualificationDetermined && !entry.pendingPlayoffTie && entry.isQualified !== false;
-          if (idx < baseSpots) {
-            if (canAutoQualify) allocatedSpotsCount += 1;
-          } else {
-            nonQualifiedPool.push({
-              ...entry,
-              sectionIndex: s,
-              sectionLetter: standings[s] ? standings[s].sectionLetter : String.fromCharCode(65 + s),
-              sectionTeamCount: entry.sectionTeamCount || sectionCountForTeam[entry.team.label] || 0,
-              canAutoQualify
-            });
-          }
-        }
-      }
-
-      const remainingLeftoverSpots = Math.max(0, targetTotalSpots - allocatedSpotsCount);
-
-      if (qualificationDetermined && remainingLeftoverSpots > 0 && nonQualifiedPool.length > 0) {
-        const priorityOrder = getActiveTieBreakOrder();
-        const rankedPool = [...nonQualifiedPool].sort((a, b) => {
-          const sameSection = a.sectionIndex === b.sectionIndex;
-          const poolForComparison = sameSection
-            ? (sectionEffectiveEntries[a.sectionIndex] || nonQualifiedPool)
-            : allSectionsPool;
-          const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true, poolForComparison);
-          if (cmp !== 0) return cmp;
-          if (a.sectionIndex !== b.sectionIndex) return a.sectionIndex - b.sectionIndex;
-          return a.originalIdx - b.originalIdx;
-        });
-
-        const spotsToAssign = Math.min(remainingLeftoverSpots, rankedPool.length);
-        let idx = 0;
-        while (idx < spotsToAssign) {
-          const current = rankedPool[idx];
-          const tiedGroup = rankedPool.filter(candidate => {
-            const sameSection = candidate.sectionIndex === current.sectionIndex;
-            const poolForComparison = sameSection
-              ? (sectionEffectiveEntries[current.sectionIndex] || nonQualifiedPool)
-              : allSectionsPool;
-            return areSectionTeamsTiedOnAllCriteria(candidate, current, poolForComparison);
-          });
-          if (tiedGroup.length > 1) {
-            const lastTiedIdx = rankedPool.reduce((last, item, i) => (
-              tiedGroup.some(tg => tg.team.label === item.team.label) ? i : last
-            ), -1);
-            if (lastTiedIdx >= spotsToAssign) break;
-          }
-          if (current.canAutoQualify) {
-            resolvedPerSectionSpots[current.sectionIndex] += 1;
-          }
-          idx += 1;
-        }
-      }
-
-      return {
-        targetTotalSpots,
-        perSectionSpots: resolvedPerSectionSpots,
-        sectionEffectiveEntries,
-        allSectionsComplete,
-        allPlayoffsComplete,
-        qualificationDetermined,
-        anyResultEntered
-      };
+      return [];
     }
 
     function resolveEffectiveSectionSize(totalTeamsCount) {
@@ -4051,9 +4117,13 @@
         const secStanding = sectionsStandings[s];
         const paddedSec = paddedSections[s];
         const sectionLetter = secStanding ? secStanding.sectionLetter : String.fromCharCode(65 + s);
-        const rankedEntries = (qualificationDetermined && sectionEffectiveEntries[s])
+        const rawEntries = (secStanding && Array.isArray(secStanding.rankedTeams)) ? secStanding.rankedTeams : [];
+        const effectiveEntries = (qualificationDetermined && Array.isArray(sectionEffectiveEntries[s]))
           ? sectionEffectiveEntries[s]
-          : (secStanding ? secStanding.rankedTeams : []);
+          : null;
+        const rankedEntries = (effectiveEntries && effectiveEntries.length === rawEntries.length)
+          ? effectiveEntries
+          : rawEntries;
         const spotsInThisSection = perSectionSpots[s] || 0;
         const byeEntries = (sectionsHaveUnequalCounts && paddedSec)
           ? paddedSec.teams.filter(t => t.isBye)
@@ -4128,25 +4198,11 @@
 
     function getAvailablePriorityRinkSlots() {
       const slots = [];
-      priorityGreens.forEach((pGreen) => {
-        const rawName = pGreen.name ? pGreen.name.trim().toUpperCase() : '';
-        if (rawName !== '') {
-          const startR = Math.min(pGreen.startRink || 1, pGreen.endRink || 8);
-          const endR = Math.max(pGreen.startRink || 1, pGreen.endRink || 8);
-          for (let r = startR; r <= endR; r++) {
-            slots.push({ green: rawName, rink: r });
-          }
+      getConfiguredGreens().forEach((g) => {
+        for (let r = g.startRink; r <= g.endRink; r++) {
+          slots.push({ green: g.name, rink: r });
         }
       });
-
-      if (slots.length === 0) {
-        for (let g = 1; g <= (state.greensAvailable || 1); g++) {
-          const greenLabel = String.fromCharCode(64 + g);
-          for (let r = 1; r <= (state.rinksPerGreen || 8); r++) {
-            slots.push({ green: greenLabel, rink: r });
-          }
-        }
-      }
       return slots;
     }
 
@@ -4286,7 +4342,7 @@
               const mB = waveMatches[idxB];
               const histA = (mA.teamA.isBye ? 0 : Object.keys(teamRinkUsageHistory[mA.teamA.label]).length) +
                             (mA.teamB.isBye ? 0 : Object.keys(teamRinkUsageHistory[mA.teamB.label]).length);
-              const histB = (mB.teamA.isBye ? 0 : Object.keys(teamRinkUsageHistory[mB.teamB.label]).length) +
+              const histB = (mB.teamA.isBye ? 0 : Object.keys(teamRinkUsageHistory[mB.teamA.label]).length) +
                             (mB.teamB.isBye ? 0 : Object.keys(teamRinkUsageHistory[mB.teamB.label]).length);
               if (histB !== histA) return histB - histA;
               return idxA - idxB;
@@ -5048,6 +5104,180 @@
       };
     }
 
+    function calculateAdjustedSectionQualifyingSpots(totalTeamsCount, numSections, baseQualPerSection) {
+      const safeTeamsCount = Math.max(0, parseInt(totalTeamsCount, 10) || 0);
+      const safeSectionsCount = Math.max(1, parseInt(numSections, 10) || 1);
+      const safeBaseQual = Math.max(1, parseInt(baseQualPerSection, 10) || 1);
+      if (safeTeamsCount <= 0) {
+        return { targetTotalSpots: 0, perSectionSpots: Array.from({ length: safeSectionsCount }, () => 0) };
+      }
+
+      const validTargets = [2, 4, 8, 16, 32, 64, 128, 256];
+      const minRequiredSpots = Math.max(2, safeSectionsCount, Math.min(safeTeamsCount, safeBaseQual));
+
+      let targetTotalSpots = validTargets.find(t => t >= minRequiredSpots && t <= safeTeamsCount);
+      if (targetTotalSpots === undefined) {
+        const belowTargets = validTargets.filter(t => t <= safeTeamsCount);
+        targetTotalSpots = belowTargets.length > 0 ? belowTargets[belowTargets.length - 1] : Math.min(2, safeTeamsCount);
+      }
+
+      const basePerSection = Math.floor(targetTotalSpots / safeSectionsCount);
+      const extraSpots = targetTotalSpots % safeSectionsCount;
+      const perSectionSpots = [];
+
+      for (let s = 0; s < safeSectionsCount; s++) {
+        perSectionSpots.push(basePerSection + (s < extraSpots ? 1 : 0));
+      }
+
+      return { targetTotalSpots, perSectionSpots };
+    }
+
+    function getResolvedSectionQualifyingAllocations(sectionsStandings = null, triggeredTieBreaks = null) {
+      const teams = calculateSectionPlayTeams();
+      const allTeamsCount = teams.length;
+      const sectionSize = resolveEffectiveSectionSize(allTeamsCount);
+      const qualMap = { top1: 1, top2: 2, top3: 3, top4: 4 };
+      const qualCount = Math.min(sectionSize, qualMap[state.selectedSectionQualifying] || 2);
+      const numSections = Math.max(1, Math.ceil(allTeamsCount / sectionSize));
+      const { targetTotalSpots, perSectionSpots } = calculateAdjustedSectionQualifyingSpots(allTeamsCount, numSections, qualCount);
+
+      const standings = Array.isArray(sectionsStandings) ? sectionsStandings : getSectionPlayStandingsBySection();
+      const allSectionsPool = standings.reduce((acc, sec) => acc.concat(sec.rankedTeams || []), []);
+      const tieBreaks = Array.isArray(triggeredTieBreaks) ? triggeredTieBreaks : getTriggeredSectionPlayTieBreaks();
+      const tieBreakBySection = {};
+      tieBreaks.forEach(tb => {
+        tieBreakBySection[tb.sectionLetter] = tb;
+      });
+
+      const resolvedPerSectionSpots = perSectionSpots.map(v => v || 0);
+      const sectionEffectiveEntries = [];
+      const nonQualifiedPool = [];
+      let allSectionsComplete = standings.length > 0;
+      let allPlayoffsComplete = true;
+      let anyResultEntered = false;
+      let allocatedSpotsCount = 0;
+
+      for (let s = 0; s < numSections; s++) {
+        const secStanding = standings[s];
+        const sectionLetter = secStanding ? secStanding.sectionLetter : String.fromCharCode(65 + s);
+        const rankedEntries = (secStanding && Array.isArray(secStanding.rankedTeams)) ? secStanding.rankedTeams : [];
+        if (!secStanding || !secStanding.allResultsEntered) {
+          allSectionsComplete = false;
+        }
+        if (rankedEntries.some(e => e.matchPts > 0 || e.wins > 0 || e.draws > 0 || e.losses > 0 || e.ptsFor > 0 || e.ptsAgainst > 0 || e.endsWon > 0)) {
+          anyResultEntered = true;
+        }
+
+        let effectiveRankedEntries = rankedEntries;
+        const tbInfo = tieBreakBySection[sectionLetter];
+        if (tbInfo && secStanding && secStanding.allResultsEntered) {
+          const rankedPlayoffTied = getRankedTiedTeamsAfterPlayoff(tbInfo);
+          const tiedSet = new Set(tbInfo.tiedLabels);
+          const hasCompletePlayoffResults = rankedPlayoffTied.length > 0 && rankedPlayoffTied.every(item => item.allPlayoffsComplete);
+          if (!hasCompletePlayoffResults) {
+            allPlayoffsComplete = false;
+          }
+          let playoffCursor = 0;
+          effectiveRankedEntries = rankedEntries.map(entry => {
+            if (tiedSet.has(entry.team.label) && playoffCursor < rankedPlayoffTied.length) {
+              const replacement = rankedPlayoffTied[playoffCursor];
+              playoffCursor += 1;
+              if (!hasCompletePlayoffResults) {
+                return {
+                  ...replacement,
+                  pendingPlayoffTie: true
+                };
+              }
+              return replacement;
+            }
+            return entry;
+          });
+        }
+
+        sectionEffectiveEntries.push(effectiveRankedEntries);
+      }
+
+      const qualificationDetermined = allSectionsComplete && allPlayoffsComplete;
+
+      const sectionCountForTeam = {};
+      sectionEffectiveEntries.forEach((entries, sIdx) => {
+        const secStanding = standings[sIdx];
+        const realCount = secStanding ? secStanding.rankedTeams.length : entries.length;
+        entries.forEach(entry => {
+          sectionCountForTeam[entry.team.label] = realCount;
+        });
+      });
+
+      for (let s = 0; s < numSections; s++) {
+        const entries = sectionEffectiveEntries[s] || [];
+        const baseSpots = resolvedPerSectionSpots[s] || 0;
+        for (let idx = 0; idx < entries.length; idx++) {
+          const entry = entries[idx];
+          const canAutoQualify = qualificationDetermined && !entry.pendingPlayoffTie && entry.isQualified !== false;
+          if (idx < baseSpots) {
+            if (canAutoQualify) allocatedSpotsCount += 1;
+          } else {
+            nonQualifiedPool.push({
+              ...entry,
+              sectionIndex: s,
+              sectionLetter: standings[s] ? standings[s].sectionLetter : String.fromCharCode(65 + s),
+              sectionTeamCount: entry.sectionTeamCount || sectionCountForTeam[entry.team.label] || 0,
+              canAutoQualify
+            });
+          }
+        }
+      }
+
+      const remainingLeftoverSpots = Math.max(0, targetTotalSpots - allocatedSpotsCount);
+
+      if (qualificationDetermined && remainingLeftoverSpots > 0 && nonQualifiedPool.length > 0) {
+        const priorityOrder = getActiveTieBreakOrder();
+        const rankedPool = [...nonQualifiedPool].sort((a, b) => {
+          const sameSection = a.sectionIndex === b.sectionIndex;
+          const poolForComparison = sameSection
+            ? (sectionEffectiveEntries[a.sectionIndex] || nonQualifiedPool)
+            : allSectionsPool;
+          const cmp = compareEntriesByTieBreakOrder(a, b, priorityOrder, true, poolForComparison);
+          if (cmp !== 0) return cmp;
+          if (a.sectionIndex !== b.sectionIndex) return a.sectionIndex - b.sectionIndex;
+          return a.originalIdx - b.originalIdx;
+        });
+
+        const spotsToAssign = Math.min(remainingLeftoverSpots, rankedPool.length);
+        let idx = 0;
+        while (idx < spotsToAssign) {
+          const current = rankedPool[idx];
+          const tiedGroup = rankedPool.filter(candidate => {
+            const sameSection = candidate.sectionIndex === current.sectionIndex;
+            const poolForComparison = sameSection
+              ? (sectionEffectiveEntries[current.sectionIndex] || nonQualifiedPool)
+              : allSectionsPool;
+            return areSectionTeamsTiedOnAllCriteria(candidate, current, poolForComparison);
+          });
+          if (tiedGroup.length > 1) {
+            const lastTiedIdx = rankedPool.reduce((last, item, i) => (
+              tiedGroup.some(tg => tg.team.label === item.team.label) ? i : last
+            ), -1);
+            if (lastTiedIdx >= spotsToAssign) break;
+          }
+          if (current.canAutoQualify) {
+            resolvedPerSectionSpots[current.sectionIndex] += 1;
+          }
+          idx += 1;
+        }
+      }
+
+      return {
+        targetTotalSpots,
+        perSectionSpots: resolvedPerSectionSpots,
+        sectionEffectiveEntries,
+        allSectionsComplete,
+        allPlayoffsComplete,
+        qualificationDetermined,
+        anyResultEntered
+      };
+    }
+
     function getPostSectionQualifyingTeams() {
       const { sections } = getSectionPlayGroups();
       if (!sections || sections.length === 0) {
@@ -5066,10 +5296,29 @@
       for (let s = 0; s < sections.length; s++) {
         const secStanding = sectionsStandings[s];
         const sectionLetter = secStanding ? secStanding.sectionLetter : String.fromCharCode(65 + s);
-        const rankedEntries = (qualificationDetermined && sectionEffectiveEntries[s])
+        const rawSecTeams = (sections[s] && Array.isArray(sections[s].teams))
+          ? sections[s].teams.filter(t => !t.isBye)
+          : [];
+        const fallbackEntries = rawSecTeams.map((team, idx) => ({
+          team,
+          sectionLetter,
+          sectionIndex: s,
+          sectionTeamCount: rawSecTeams.length,
+          originalIdx: idx,
+          matchPts: 0,
+          wins: 0,
+          draws: 0,
+          losses: 0,
+          endsWon: 0,
+          ptsFor: 0,
+          ptsAgainst: 0,
+          ptsDiff: 0,
+          resultsByOpponent: {}
+        }));
+        const rankedEntries = (qualificationDetermined && Array.isArray(sectionEffectiveEntries[s]))
           ? sectionEffectiveEntries[s]
-          : (secStanding ? secStanding.rankedTeams : []);
-        const spotsInThisSection = perSectionSpots[s] || 0;
+          : ((secStanding && Array.isArray(secStanding.rankedTeams)) ? secStanding.rankedTeams : fallbackEntries);
+        const spotsInThisSection = Math.max(0, Math.min((perSectionSpots && perSectionSpots[s]) || 0, rankedEntries.length));
 
         for (let idx = 0; idx < rankedEntries.length; idx++) {
           const entry = rankedEntries[idx];
@@ -5111,6 +5360,7 @@
         }
       }
 
+      const safePerSectionSpots = Array.isArray(perSectionSpots) ? perSectionSpots : [1];
       if (state.selectedSectionBracketTransition === 'seeded') {
         const byRank = [];
         const maxRank = Math.max(1, ...qualifiers.map(q => q.sectionRank || 1));
@@ -5121,14 +5371,14 @@
         }
         return {
           teams: byRank,
-          perSectionQualCount: Math.max(1, ...perSectionSpots),
+          perSectionQualCount: Math.max(1, ...(safePerSectionSpots.length > 0 ? safePerSectionSpots : [1])),
           totalQualifiers: targetTotalSpots
         };
       }
 
       return {
         teams: qualifiers,
-        perSectionQualCount: Math.max(1, ...perSectionSpots),
+        perSectionQualCount: Math.max(1, ...(safePerSectionSpots.length > 0 ? safePerSectionSpots : [1])),
         totalQualifiers: targetTotalSpots
       };
     }
@@ -5957,9 +6207,9 @@
 
     function syncTournamentFormatViewVisibility() {
       const tFormat = state.selectedTournamentFormat;
-      const isRoundRobin = (tFormat === 'roundRobin');
-      const isKnockout = (tFormat === 'knockout');
-      const isSectionKnockout = (tFormat === 'sectionKnockout');
+      const isRoundRobin = tournamentRuleHelpers.isRoundRobin();
+      const isKnockout = tournamentRuleHelpers.isKnockout();
+      const isSectionKnockout = tournamentRuleHelpers.isSectionKnockout();
       const lifeSys = state.selectedLifeSystem || 'singleLife';
 
       const roundsSelect = document.getElementById('roundsSelect');
