@@ -52,6 +52,350 @@
     .safe-bottom-bar {
       padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     }
+    /* Offline icon fallback when Phosphor Icons CDN is unavailable */
+    html:not(.phosphor-loaded) i[class*="ph-"] {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1em;
+      height: 1em;
+      font-style: normal;
+      font-weight: 800;
+      line-height: 1;
+      vertical-align: -0.125em;
+    }
+    html:not(.phosphor-loaded) i[class*="ph-"]::before {
+      content: "•";
+      font-size: 0.9em;
+    }
+    html:not(.phosphor-loaded) i.ph-warning::before,
+    html:not(.phosphor-loaded) i.ph-info::before {
+      content: "!";
+    }
+    html:not(.phosphor-loaded) i.ph-check-circle::before {
+      content: "✓";
+    }
+    html:not(.phosphor-loaded) i.ph-x::before {
+      content: "×";
+    }
+    html:not(.phosphor-loaded) i.ph-caret-down::before {
+      content: "▾";
+    }
+    html:not(.phosphor-loaded) i.ph-caret-up::before {
+      content: "▴";
+    }
+    html:not(.phosphor-loaded) i.ph-shuffle::before {
+      content: "⇄";
+    }
+    html:not(.phosphor-loaded) i.ph-arrow-counter-clockwise::before {
+      content: "↺";
+    }
+    html:not(.phosphor-loaded) i.ph-download-simple::before {
+      content: "↓";
+    }
+    html:not(.phosphor-loaded) i.ph-upload-simple::before {
+      content: "↑";
+    }
+    html:not(.phosphor-loaded) i.ph-trash::before {
+      content: "⌫";
+    }
+    html:not(.phosphor-loaded) i.ph-printer::before {
+      content: "⎙";
+    }
+    /* Offline fallback styles when external Tailwind CSS CDN is unreachable */
+    html:not(.tailwind-loaded) .min-h-screen { min-height: 100vh; }
+    html:not(.tailwind-loaded) .flex { display: flex; }
+    html:not(.tailwind-loaded) .inline-flex { display: inline-flex; }
+    html:not(.tailwind-loaded) .inline-block { display: inline-block; }
+    html:not(.tailwind-loaded) .grid { display: grid; }
+    html:not(.tailwind-loaded) .hidden { display: none; }
+    html:not(.tailwind-loaded) .flex-col { flex-direction: column; }
+    html:not(.tailwind-loaded) .flex-1 { flex: 1 1 0%; }
+    html:not(.tailwind-loaded) .flex-shrink-0 { flex-shrink: 0; }
+    html:not(.tailwind-loaded) .flex-wrap { flex-wrap: wrap; }
+    html:not(.tailwind-loaded) .items-center { align-items: center; }
+    html:not(.tailwind-loaded) .items-start { align-items: flex-start; }
+    html:not(.tailwind-loaded) .items-stretch { align-items: stretch; }
+    html:not(.tailwind-loaded) .justify-between { justify-content: space-between; }
+    html:not(.tailwind-loaded) .justify-center { justify-content: center; }
+    html:not(.tailwind-loaded) .justify-end { justify-content: flex-end; }
+    html:not(.tailwind-loaded) .justify-around { justify-content: space-around; }
+    html:not(.tailwind-loaded) .gap-1 { gap: 0.25rem; }
+    html:not(.tailwind-loaded) .gap-1\.5 { gap: 0.375rem; }
+    html:not(.tailwind-loaded) .gap-2 { gap: 0.5rem; }
+    html:not(.tailwind-loaded) .gap-3 { gap: 0.75rem; }
+    html:not(.tailwind-loaded) .gap-4 { gap: 1rem; }
+    html:not(.tailwind-loaded) .gap-6 { gap: 1.5rem; }
+    html:not(.tailwind-loaded) .space-x-1 > * + * { margin-left: 0.25rem; }
+    html:not(.tailwind-loaded) .space-x-1\.5 > * + * { margin-left: 0.375rem; }
+    html:not(.tailwind-loaded) .space-x-2 > * + * { margin-left: 0.5rem; }
+    html:not(.tailwind-loaded) .space-x-3 > * + * { margin-left: 0.75rem; }
+    html:not(.tailwind-loaded) .space-y-1 > * + * { margin-top: 0.25rem; }
+    html:not(.tailwind-loaded) .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+    html:not(.tailwind-loaded) .space-y-2 > * + * { margin-top: 0.5rem; }
+    html:not(.tailwind-loaded) .space-y-3 > * + * { margin-top: 0.75rem; }
+    html:not(.tailwind-loaded) .space-y-4 > * + * { margin-top: 1rem; }
+    html:not(.tailwind-loaded) .space-y-5 > * + * { margin-top: 1.25rem; }
+    html:not(.tailwind-loaded) .space-y-6 > * + * { margin-top: 1.5rem; }
+    html:not(.tailwind-loaded) .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    html:not(.tailwind-loaded) .grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    @media (min-width: 640px) {
+      html:not(.tailwind-loaded) .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      html:not(.tailwind-loaded) .sm\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      html:not(.tailwind-loaded) .sm\:col-span-5 { grid-column: span 5 / span 5; }
+      html:not(.tailwind-loaded) .sm\:col-span-7 { grid-column: span 7 / span 7; }
+      html:not(.tailwind-loaded) .sm\:p-4 { padding: 1rem; }
+      html:not(.tailwind-loaded) .sm\:p-5 { padding: 1.25rem; }
+      html:not(.tailwind-loaded) .sm\:p-6 { padding: 1.5rem; }
+      html:not(.tailwind-loaded) .sm\:inline { display: inline; }
+      html:not(.tailwind-loaded) .sm\:inline-block { display: inline-block; }
+      html:not(.tailwind-loaded) .sm\:text-left { text-align: left; }
+      html:not(.tailwind-loaded) .sm\:text-xs { font-size: 0.75rem; line-height: 1rem; }
+      html:not(.tailwind-loaded) .sm\:text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+      html:not(.tailwind-loaded) .sm\:w-28 { width: 7rem; }
+      html:not(.tailwind-loaded) .sm\:w-80 { width: 20rem; }
+      html:not(.tailwind-loaded) .sm\:w-6 { width: 1.5rem; }
+      html:not(.tailwind-loaded) .sm\:h-6 { height: 1.5rem; }
+    }
+    @media (min-width: 768px) {
+      html:not(.tailwind-loaded) .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      html:not(.tailwind-loaded) .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      html:not(.tailwind-loaded) .md\:col-span-2 { grid-column: span 2 / span 2; }
+      html:not(.tailwind-loaded) .md\:inline-flex { display: inline-flex; }
+    }
+    @media (min-width: 1024px) {
+      html:not(.tailwind-loaded) .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    }
+    html:not(.tailwind-loaded) .max-w-6xl { max-width: 72rem; }
+    html:not(.tailwind-loaded) .max-w-4xl { max-width: 56rem; }
+    html:not(.tailwind-loaded) .max-w-md { max-width: 28rem; }
+    html:not(.tailwind-loaded) .mx-auto { margin-left: auto; margin-right: auto; }
+    html:not(.tailwind-loaded) .w-full { width: 100%; }
+    html:not(.tailwind-loaded) .w-4 { width: 1rem; }
+    html:not(.tailwind-loaded) .w-5 { width: 1.25rem; }
+    html:not(.tailwind-loaded) .w-6 { width: 1.5rem; }
+    html:not(.tailwind-loaded) .w-9 { width: 2.25rem; }
+    html:not(.tailwind-loaded) .w-10 { width: 2.5rem; }
+    html:not(.tailwind-loaded) .w-11 { width: 2.75rem; }
+    html:not(.tailwind-loaded) .w-16 { width: 4rem; }
+    html:not(.tailwind-loaded) .w-28 { width: 7rem; }
+    html:not(.tailwind-loaded) .w-32 { width: 8rem; }
+    html:not(.tailwind-loaded) .w-60 { width: 15rem; }
+    html:not(.tailwind-loaded) .w-64 { width: 16rem; }
+    html:not(.tailwind-loaded) .h-2 { height: 0.5rem; }
+    html:not(.tailwind-loaded) .h-4 { height: 1rem; }
+    html:not(.tailwind-loaded) .h-5 { height: 1.25rem; }
+    html:not(.tailwind-loaded) .h-6 { height: 1.5rem; }
+    html:not(.tailwind-loaded) .h-9 { height: 2.25rem; }
+    html:not(.tailwind-loaded) .h-10 { height: 2.5rem; }
+    html:not(.tailwind-loaded) .h-full { height: 100%; }
+    html:not(.tailwind-loaded) .min-h-\[42px\] { min-height: 42px; }
+    html:not(.tailwind-loaded) .min-h-\[175px\] { min-height: 175px; }
+    html:not(.tailwind-loaded) .p-0\.5 { padding: 0.125rem; }
+    html:not(.tailwind-loaded) .p-1 { padding: 0.25rem; }
+    html:not(.tailwind-loaded) .p-1\.5 { padding: 0.375rem; }
+    html:not(.tailwind-loaded) .p-2 { padding: 0.5rem; }
+    html:not(.tailwind-loaded) .p-2\.5 { padding: 0.625rem; }
+    html:not(.tailwind-loaded) .p-3 { padding: 0.75rem; }
+    html:not(.tailwind-loaded) .p-3\.5 { padding: 0.875rem; }
+    html:not(.tailwind-loaded) .p-4 { padding: 1rem; }
+    html:not(.tailwind-loaded) .p-5 { padding: 1.25rem; }
+    html:not(.tailwind-loaded) .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    html:not(.tailwind-loaded) .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    html:not(.tailwind-loaded) .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    html:not(.tailwind-loaded) .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    html:not(.tailwind-loaded) .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    html:not(.tailwind-loaded) .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    html:not(.tailwind-loaded) .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    html:not(.tailwind-loaded) .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    html:not(.tailwind-loaded) .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    html:not(.tailwind-loaded) .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    html:not(.tailwind-loaded) .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    html:not(.tailwind-loaded) .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    html:not(.tailwind-loaded) .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    html:not(.tailwind-loaded) .pt-1 { padding-top: 0.25rem; }
+    html:not(.tailwind-loaded) .pt-1\.5 { padding-top: 0.375rem; }
+    html:not(.tailwind-loaded) .pt-2 { padding-top: 0.5rem; }
+    html:not(.tailwind-loaded) .pt-3 { padding-top: 0.75rem; }
+    html:not(.tailwind-loaded) .pb-1\.5 { padding-bottom: 0.375rem; }
+    html:not(.tailwind-loaded) .pb-2\.5 { padding-bottom: 0.625rem; }
+    html:not(.tailwind-loaded) .pb-3 { padding-bottom: 0.75rem; }
+    html:not(.tailwind-loaded) .pb-4 { padding-bottom: 1rem; }
+    html:not(.tailwind-loaded) .pl-6 { padding-left: 1.5rem; }
+    html:not(.tailwind-loaded) .pl-9 { padding-left: 2.25rem; }
+    html:not(.tailwind-loaded) .pr-3 { padding-right: 0.75rem; }
+    html:not(.tailwind-loaded) .mb-1 { margin-bottom: 0.25rem; }
+    html:not(.tailwind-loaded) .mb-2\.5 { margin-bottom: 0.625rem; }
+    html:not(.tailwind-loaded) .mb-3 { margin-bottom: 0.75rem; }
+    html:not(.tailwind-loaded) .mb-4 { margin-bottom: 1rem; }
+    html:not(.tailwind-loaded) .mt-1 { margin-top: 0.25rem; }
+    html:not(.tailwind-loaded) .mt-1\.5 { margin-top: 0.375rem; }
+    html:not(.tailwind-loaded) .mt-2 { margin-top: 0.5rem; }
+    html:not(.tailwind-loaded) .mt-8 { margin-top: 2rem; }
+    html:not(.tailwind-loaded) .ml-1 { margin-left: 0.25rem; }
+    html:not(.tailwind-loaded) .ml-2 { margin-left: 0.5rem; }
+    html:not(.tailwind-loaded) .ml-3 { margin-left: 0.75rem; }
+    html:not(.tailwind-loaded) .mr-1 { margin-right: 0.25rem; }
+    html:not(.tailwind-loaded) .sticky { position: sticky; }
+    html:not(.tailwind-loaded) .fixed { position: fixed; }
+    html:not(.tailwind-loaded) .relative { position: relative; }
+    html:not(.tailwind-loaded) .absolute { position: absolute; }
+    html:not(.tailwind-loaded) .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+    html:not(.tailwind-loaded) .inset-y-0 { top: 0; bottom: 0; }
+    html:not(.tailwind-loaded) .top-0 { top: 0; }
+    html:not(.tailwind-loaded) .top-full { top: 100%; }
+    html:not(.tailwind-loaded) .left-0 { left: 0; }
+    html:not(.tailwind-loaded) .right-0 { right: 0; }
+    html:not(.tailwind-loaded) .z-10 { z-index: 10; }
+    html:not(.tailwind-loaded) .z-40 { z-index: 40; }
+    html:not(.tailwind-loaded) .z-50 { z-index: 50; }
+    html:not(.tailwind-loaded) .rounded { border-radius: 0.25rem; }
+    html:not(.tailwind-loaded) .rounded-lg { border-radius: 0.5rem; }
+    html:not(.tailwind-loaded) .rounded-xl { border-radius: 0.75rem; }
+    html:not(.tailwind-loaded) .rounded-2xl { border-radius: 1rem; }
+    html:not(.tailwind-loaded) .rounded-full { border-radius: 9999px; }
+    html:not(.tailwind-loaded) .border { border-width: 1px; }
+    html:not(.tailwind-loaded) .border-2 { border-width: 2px; }
+    html:not(.tailwind-loaded) .border-t { border-top-width: 1px; }
+    html:not(.tailwind-loaded) .border-t-2 { border-top-width: 2px; }
+    html:not(.tailwind-loaded) .border-b { border-bottom-width: 1px; }
+    html:not(.tailwind-loaded) .border-r { border-right-width: 1px; }
+    html:not(.tailwind-loaded) .border-l-2 { border-left-width: 2px; }
+    html:not(.tailwind-loaded) .border-dashed { border-style: dashed; }
+    html:not(.tailwind-loaded) .border-slate-100 { border-color: #f1f5f9; }
+    html:not(.tailwind-loaded) .border-slate-200 { border-color: #e2e8f0; }
+    html:not(.tailwind-loaded) .border-slate-200\/80 { border-color: rgba(226, 232, 240, 0.8); }
+    html:not(.tailwind-loaded) .border-slate-200\/90 { border-color: rgba(226, 232, 240, 0.9); }
+    html:not(.tailwind-loaded) .border-slate-300 { border-color: #cbd5e1; }
+    html:not(.tailwind-loaded) .border-slate-800 { border-color: #1e293b; }
+    html:not(.tailwind-loaded) .border-slate-900 { border-color: #0f172a; }
+    html:not(.tailwind-loaded) .border-emerald-200 { border-color: #a7f3d0; }
+    html:not(.tailwind-loaded) .border-emerald-300 { border-color: #6ee7b7; }
+    html:not(.tailwind-loaded) .border-emerald-400\/30 { border-color: rgba(52, 211, 153, 0.3); }
+    html:not(.tailwind-loaded) .border-emerald-400\/40 { border-color: rgba(52, 211, 153, 0.4); }
+    html:not(.tailwind-loaded) .border-emerald-600\/30 { border-color: rgba(5, 150, 105, 0.3); }
+    html:not(.tailwind-loaded) .border-emerald-600\/60 { border-color: rgba(5, 150, 105, 0.6); }
+    html:not(.tailwind-loaded) .border-blue-200 { border-color: #bfdbfe; }
+    html:not(.tailwind-loaded) .border-blue-200\/60 { border-color: rgba(191, 219, 254, 0.6); }
+    html:not(.tailwind-loaded) .border-blue-500 { border-color: #3b82f6; }
+    html:not(.tailwind-loaded) .border-amber-200 { border-color: #fde68a; }
+    html:not(.tailwind-loaded) .border-amber-300 { border-color: #fcd34d; }
+    html:not(.tailwind-loaded) .border-amber-500 { border-color: #f59e0b; }
+    html:not(.tailwind-loaded) .border-orange-200 { border-color: #fed7aa; }
+    html:not(.tailwind-loaded) .border-orange-300 { border-color: #fdba74; }
+    html:not(.tailwind-loaded) .border-rose-200 { border-color: #fecdd3; }
+    html:not(.tailwind-loaded) .bg-white { background-color: #ffffff; }
+    html:not(.tailwind-loaded) .bg-slate-50 { background-color: #f8fafc; }
+    html:not(.tailwind-loaded) .bg-slate-50\/50 { background-color: rgba(248, 250, 252, 0.5); }
+    html:not(.tailwind-loaded) .bg-slate-50\/70 { background-color: rgba(248, 250, 252, 0.7); }
+    html:not(.tailwind-loaded) .bg-slate-50\/80 { background-color: rgba(248, 250, 252, 0.8); }
+    html:not(.tailwind-loaded) .bg-slate-100 { background-color: #f1f5f9; }
+    html:not(.tailwind-loaded) .bg-slate-200\/70 { background-color: rgba(226, 232, 240, 0.7); }
+    html:not(.tailwind-loaded) .bg-slate-700 { background-color: #334155; }
+    html:not(.tailwind-loaded) .bg-slate-800 { background-color: #1e293b; }
+    html:not(.tailwind-loaded) .bg-slate-900 { background-color: #0f172a; }
+    html:not(.tailwind-loaded) .bg-slate-900\/50 { background-color: rgba(15, 23, 42, 0.5); }
+    html:not(.tailwind-loaded) .bg-emerald-50 { background-color: #ecfdf5; }
+    html:not(.tailwind-loaded) .bg-emerald-50\/60 { background-color: rgba(236, 253, 245, 0.6); }
+    html:not(.tailwind-loaded) .bg-emerald-50\/90 { background-color: rgba(236, 253, 245, 0.9); }
+    html:not(.tailwind-loaded) .bg-emerald-100 { background-color: #d1fae5; }
+    html:not(.tailwind-loaded) .bg-emerald-100\/80 { background-color: rgba(209, 250, 229, 0.8); }
+    html:not(.tailwind-loaded) .bg-emerald-500\/20 { background-color: rgba(16, 185, 129, 0.2); }
+    html:not(.tailwind-loaded) .bg-emerald-600 { background-color: #059669; }
+    html:not(.tailwind-loaded) .bg-emerald-700 { background-color: #047857; }
+    html:not(.tailwind-loaded) .bg-emerald-800\/80 { background-color: rgba(6, 95, 70, 0.8); }
+    html:not(.tailwind-loaded) .bg-bowls-800 { background-color: #166534; }
+    html:not(.tailwind-loaded) .bg-bowls-900 { background-color: #14532d; }
+    html:not(.tailwind-loaded) .bg-blue-50\/40 { background-color: rgba(239, 246, 255, 0.4); }
+    html:not(.tailwind-loaded) .bg-blue-50\/60 { background-color: rgba(239, 246, 255, 0.6); }
+    html:not(.tailwind-loaded) .bg-blue-100 { background-color: #dbeafe; }
+    html:not(.tailwind-loaded) .bg-blue-100\/80 { background-color: rgba(219, 234, 254, 0.8); }
+    html:not(.tailwind-loaded) .bg-amber-50\/70 { background-color: rgba(255, 251, 235, 0.7); }
+    html:not(.tailwind-loaded) .bg-amber-100 { background-color: #fef3c7; }
+    html:not(.tailwind-loaded) .bg-amber-100\/90 { background-color: rgba(254, 243, 199, 0.9); }
+    html:not(.tailwind-loaded) .bg-amber-500 { background-color: #f59e0b; }
+    html:not(.tailwind-loaded) .bg-orange-50\/90 { background-color: rgba(255, 247, 237, 0.9); }
+    html:not(.tailwind-loaded) .bg-orange-100 { background-color: #ffedd5; }
+    html:not(.tailwind-loaded) .bg-orange-600 { background-color: #ea580c; }
+    html:not(.tailwind-loaded) .bg-rose-50 { background-color: #fff1f2; }
+    html:not(.tailwind-loaded) .bg-rose-50\/95 { background-color: rgba(255, 241, 242, 0.95); }
+    html:not(.tailwind-loaded) .bg-rose-600 { background-color: #e11d48; }
+    html:not(.tailwind-loaded) .text-white { color: #ffffff; }
+    html:not(.tailwind-loaded) .text-slate-300 { color: #cbd5e1; }
+    html:not(.tailwind-loaded) .text-slate-400 { color: #94a3b8; }
+    html:not(.tailwind-loaded) .text-slate-500 { color: #64748b; }
+    html:not(.tailwind-loaded) .text-slate-600 { color: #475569; }
+    html:not(.tailwind-loaded) .text-slate-700 { color: #334155; }
+    html:not(.tailwind-loaded) .text-slate-800 { color: #1e293b; }
+    html:not(.tailwind-loaded) .text-slate-900 { color: #0f172a; }
+    html:not(.tailwind-loaded) .text-slate-950 { color: #020617; }
+    html:not(.tailwind-loaded) .text-emerald-200\/80 { color: rgba(167, 243, 208, 0.8); }
+    html:not(.tailwind-loaded) .text-emerald-300 { color: #6ee7b7; }
+    html:not(.tailwind-loaded) .text-emerald-400 { color: #34d399; }
+    html:not(.tailwind-loaded) .text-emerald-700 { color: #047857; }
+    html:not(.tailwind-loaded) .text-emerald-800 { color: #065f46; }
+    html:not(.tailwind-loaded) .text-emerald-900 { color: #064e3b; }
+    html:not(.tailwind-loaded) .text-emerald-950 { color: #022c22; }
+    html:not(.tailwind-loaded) .text-blue-700 { color: #1d4ed8; }
+    html:not(.tailwind-loaded) .text-blue-800 { color: #1e40af; }
+    html:not(.tailwind-loaded) .text-amber-300 { color: #fcd34d; }
+    html:not(.tailwind-loaded) .text-amber-600 { color: #d97706; }
+    html:not(.tailwind-loaded) .text-amber-700 { color: #b45309; }
+    html:not(.tailwind-loaded) .text-amber-800 { color: #92400e; }
+    html:not(.tailwind-loaded) .text-amber-900 { color: #78350f; }
+    html:not(.tailwind-loaded) .text-orange-600 { color: #ea580c; }
+    html:not(.tailwind-loaded) .text-orange-700 { color: #c2410c; }
+    html:not(.tailwind-loaded) .text-orange-800 { color: #9a3412; }
+    html:not(.tailwind-loaded) .text-rose-300 { color: #fda4af; }
+    html:not(.tailwind-loaded) .text-rose-700 { color: #be123c; }
+    html:not(.tailwind-loaded) .text-rose-800 { color: #9f1239; }
+    html:not(.tailwind-loaded) .text-purple-700 { color: #7e22ce; }
+    html:not(.tailwind-loaded) .text-\[9px\] { font-size: 9px; }
+    html:not(.tailwind-loaded) .text-\[10px\] { font-size: 10px; }
+    html:not(.tailwind-loaded) .text-\[11px\] { font-size: 11px; }
+    html:not(.tailwind-loaded) .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    html:not(.tailwind-loaded) .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    html:not(.tailwind-loaded) .text-base { font-size: 1rem; line-height: 1.5rem; }
+    html:not(.tailwind-loaded) .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    html:not(.tailwind-loaded) .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    html:not(.tailwind-loaded) .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    html:not(.tailwind-loaded) .font-medium { font-weight: 500; }
+    html:not(.tailwind-loaded) .font-semibold { font-weight: 600; }
+    html:not(.tailwind-loaded) .font-bold { font-weight: 700; }
+    html:not(.tailwind-loaded) .font-extrabold { font-weight: 800; }
+    html:not(.tailwind-loaded) .font-black { font-weight: 900; }
+    html:not(.tailwind-loaded) .uppercase { text-transform: uppercase; }
+    html:not(.tailwind-loaded) .capitalize { text-transform: capitalize; }
+    html:not(.tailwind-loaded) .italic { font-style: italic; }
+    html:not(.tailwind-loaded) .text-center { text-align: center; }
+    html:not(.tailwind-loaded) .text-right { text-align: right; }
+    html:not(.tailwind-loaded) .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    html:not(.tailwind-loaded) .whitespace-nowrap { white-space: nowrap; }
+    html:not(.tailwind-loaded) .leading-tight { line-height: 1.25; }
+    html:not(.tailwind-loaded) .leading-snug { line-height: 1.375; }
+    html:not(.tailwind-loaded) .leading-relaxed { line-height: 1.625; }
+    html:not(.tailwind-loaded) .tracking-tight { letter-spacing: -0.025em; }
+    html:not(.tailwind-loaded) .tracking-wide { letter-spacing: 0.025em; }
+    html:not(.tailwind-loaded) .tracking-wider { letter-spacing: 0.05em; }
+    html:not(.tailwind-loaded) .overflow-hidden { overflow: hidden; }
+    html:not(.tailwind-loaded) .overflow-x-auto { overflow-x: auto; }
+    html:not(.tailwind-loaded) .shadow-2xs { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+    html:not(.tailwind-loaded) .shadow-xs { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
+    html:not(.tailwind-loaded) .shadow-sm { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+    html:not(.tailwind-loaded) .shadow-lg { box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.12); }
+    html:not(.tailwind-loaded) .shadow-xl { box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.12); }
+    html:not(.tailwind-loaded) .shadow-2xl { box-shadow: 0 25px 50px -12px rgba(15, 23, 42, 0.25); }
+    html:not(.tailwind-loaded) .border-collapse { border-collapse: collapse; }
+    html:not(.tailwind-loaded) .table-fixed { table-layout: fixed; }
+    html:not(.tailwind-loaded) .cursor-pointer { cursor: pointer; }
+    html:not(.tailwind-loaded) .cursor-not-allowed { cursor: not-allowed; }
+    html:not(.tailwind-loaded) .pointer-events-none { pointer-events: none; }
+    html:not(.tailwind-loaded) .outline-none { outline: none; }
+    html:not(.tailwind-loaded) .opacity-0 { opacity: 0; }
+    html:not(.tailwind-loaded) .opacity-60 { opacity: 0.6; }
+    html:not(.tailwind-loaded) .opacity-70 { opacity: 0.7; }
+    html:not(.tailwind-loaded) .opacity-80 { opacity: 0.8; }
+    html:not(.tailwind-loaded) .antialiased { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
     @media print {
       body * {
         visibility: hidden;
@@ -89,7 +433,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              V191
+              V192
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -759,7 +1103,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8 safe-bottom-bar">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version V191 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version V192 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -849,7 +1193,7 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v191';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v192';
 
     // Thin state action helpers to keep future feature mutations decoupled from inline globals
     const appStateActions = {
@@ -2061,7 +2405,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 191,
+          version: 192,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2479,7 +2823,7 @@
         const normalized = normalizeLoadedState(rawSnapshot);
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 191,
+          version: 192,
           exportDate: new Date().toISOString(),
           state: normalized ? normalized.state : state,
           priorityGreens: normalized ? normalized.priorityGreens : priorityGreens,
@@ -6529,6 +6873,6 @@
       updateUI();
     });
   </script>
-  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <script src="https://unpkg.com/@phosphor-icons/web" onload="document.documentElement.classList.add('phosphor-loaded')"></script>
 </body>
 </html>
