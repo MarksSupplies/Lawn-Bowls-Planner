@@ -433,7 +433,7 @@
           <div class="flex items-center space-x-2">
             <h1 class="text-xl font-extrabold tracking-tight">Lawn Bowls Tournament Engine</h1>
             <span class="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-bold px-2 py-0.5 rounded-md tracking-wide uppercase">
-              V192
+              V193
             </span>
           </div>
           <p class="text-xs text-emerald-200/80">Equal Team Bowls &amp; Capped Bowler Engine (Max 4 Bowls/Player)</p>
@@ -1103,7 +1103,7 @@
   <!-- Footer -->
   <footer class="bg-white border-t border-slate-200 py-4 mt-8 safe-bottom-bar">
     <div class="max-w-6xl mx-auto px-4 text-center text-xs text-slate-500">
-      Lawn Bowls Tournament Planner Engine &bull; Version V192 &bull; Auto-Save &amp; Preset File Engine Active
+      Lawn Bowls Tournament Planner Engine &bull; Version V193 &bull; Auto-Save &amp; Preset File Engine Active
     </div>
   </footer>
 
@@ -1193,7 +1193,14 @@
 
   <!-- Application Logic -->
   <script>
-    const STORAGE_KEY = 'lawn_bowls_app_full_state_v192';
+    const STORAGE_KEY = 'lawn_bowls_app_full_state_v193';
+
+    function sanitizeDomIdToken(rawToken) {
+      return String(rawToken || '')
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'item';
+    }
 
     // Thin state action helpers to keep future feature mutations decoupled from inline globals
     const appStateActions = {
@@ -1202,6 +1209,154 @@
       },
       adjustBowlers(delta) {
         return adjustBowlers(delta);
+      },
+      updateRosterCell(teamIdx, posIdx, val) {
+        if (!masterRoster[teamIdx]) masterRoster[teamIdx] = ['', '', '', ''];
+        masterRoster[teamIdx][posIdx] = val;
+
+        let lastFilledRow = -1;
+        for (let r = 0; r < 160; r++) {
+          if (masterRoster[r] && masterRoster[r].some(name => name && name.trim() !== '')) {
+            lastFilledRow = r;
+          }
+        }
+
+        const newRequiredVisible = Math.max(10, Math.min(160, lastFilledRow + 3));
+        if (newRequiredVisible > minVisibleRosterRows) {
+          minVisibleRosterRows = newRequiredVisible;
+          renderMasterRosterTable();
+        }
+
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      randomizeRosterColumn(colIdx) {
+        const nonBlankNames = [];
+        for (let i = 0; i < 160; i++) {
+          const val = masterRoster[i] && masterRoster[i][colIdx] ? masterRoster[i][colIdx].trim() : '';
+          if (val) nonBlankNames.push(val);
+        }
+
+        for (let i = nonBlankNames.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [nonBlankNames[i], nonBlankNames[j]] = [nonBlankNames[j], nonBlankNames[i]];
+        }
+
+        for (let i = 0; i < 160; i++) {
+          if (!masterRoster[i]) masterRoster[i] = ['', '', '', ''];
+          masterRoster[i][colIdx] = i < nonBlankNames.length ? nonBlankNames[i] : '';
+        }
+
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      clearAllRosterNames() {
+        masterRoster = Array.from({ length: 160 }, () => ['', '', '', '']);
+        renderMasterRosterTable();
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      setMatchResult(teamLabel, matchNum, val) {
+        if (!matchResultStore[teamLabel]) matchResultStore[teamLabel] = {};
+        if (!matchResultStore[teamLabel][matchNum]) {
+          matchResultStore[teamLabel][matchNum] = { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
+        }
+        const current = matchResultStore[teamLabel][matchNum].outcome;
+        matchResultStore[teamLabel][matchNum].outcome = (current === val) ? '' : val;
+        saveAppStateToLocalStorage();
+        updateUI();
+      },
+      setScoreMetric(teamLabel, matchNum, field, val) {
+        if (isSectionPlayByeGame(teamLabel, matchNum)) {
+          if (!matchResultStore[teamLabel]) matchResultStore[teamLabel] = {};
+          matchResultStore[teamLabel][matchNum] = { outcome: 'W', ends: '0', ptsFor: '0', ptsAgainst: '0' };
+          updateScorecardFooterTotalsLive(teamLabel);
+          saveAppStateToLocalStorage();
+          return;
+        }
+
+        const cleanVal = String(val || '').replace(/[^0-9]/g, '');
+        if (!matchResultStore[teamLabel]) matchResultStore[teamLabel] = {};
+        if (!matchResultStore[teamLabel][matchNum]) {
+          matchResultStore[teamLabel][matchNum] = { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
+        }
+        matchResultStore[teamLabel][matchNum][field] = cleanVal;
+        updateScorecardFooterTotalsLive(teamLabel);
+        saveAppStateToLocalStorage();
+
+        if (teamLabel.startsWith('SEC_SC_')) {
+          if (tieBreakCheckTimer) clearTimeout(tieBreakCheckTimer);
+          tieBreakCheckTimer = setTimeout(() => {
+            checkSectionPlayTieBreakWarning();
+          }, 650);
+        }
+      },
+      handleScoreMetricBlur(teamLabel) {
+        if (teamLabel && teamLabel.startsWith('SEC_SC_')) {
+          if (tieBreakCheckTimer) {
+            clearTimeout(tieBreakCheckTimer);
+            tieBreakCheckTimer = null;
+          }
+          checkSectionPlayTieBreakWarning();
+        }
+      },
+      addPriorityGreenRow(focusCol = null) {
+        priorityGreens.push({ name: '', startRink: 1, endRink: 8 });
+        saveAppStateToLocalStorage();
+        const newRowIdx = priorityGreens.length - 1;
+        if (focusCol !== null) {
+          renderPriorityGreensTable({ row: newRowIdx, col: focusCol });
+        } else {
+          renderPriorityGreensTable();
+        }
+      },
+      handlePriorityInput(index, field, val) {
+        if (!priorityGreens[index]) return;
+
+        const prevName = priorityGreens[index].name;
+
+        if (field === 'name') {
+          priorityGreens[index][field] = String(val || '').slice(0, 5);
+        } else if (field === 'startRink') {
+          priorityGreens[index][field] = parseInt(val, 10) || 1;
+        } else if (field === 'endRink') {
+          let parsedVal = parseInt(val, 10) || 1;
+          if (parsedVal > 12) parsedVal = 12;
+          priorityGreens[index][field] = parsedVal;
+        } else {
+          priorityGreens[index][field] = val;
+        }
+
+        const wasBlank = !prevName || prevName.trim() === '';
+        const isBlank = !val || String(val).trim() === '';
+
+        if (field === 'name' && (wasBlank !== isBlank)) {
+          if (isBlank && index === priorityGreens.length - 2 && priorityGreens.length > 3) {
+            while (priorityGreens.length > 3 && priorityGreens[priorityGreens.length - 1].name.trim() === '') {
+              priorityGreens.pop();
+            }
+            saveAppStateToLocalStorage();
+            const targetRow = Math.min(index, priorityGreens.length - 1);
+            renderPriorityGreensTable({ row: targetRow, col: 0 });
+            updateUI();
+            return;
+          }
+
+          saveAppStateToLocalStorage();
+          renderPriorityGreensTable({ row: index, col: 0 });
+
+          if (!isBlank && index === priorityGreens.length - 1) {
+            appStateActions.addPriorityGreenRow(null);
+            const currentInput = document.getElementById(`priority_input_${index}_0`);
+            if (currentInput) currentInput.focus();
+          }
+          updateUI();
+          return;
+        }
+
+        updatePrioritySummaryDisplay();
+        saveAppStateToLocalStorage();
+        updateUI();
       },
       setTournamentFormat(fmt) {
         state.selectedTournamentFormat = fmt;
@@ -1343,6 +1498,60 @@
 
     // Hybrid-ready adapter helpers for storage, printing, and JSON file export/import
     const platformAdapters = {
+      getNativeFileSystem() {
+        try {
+          if (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) {
+            return window.Capacitor.Plugins.Filesystem;
+          }
+        } catch (err) {
+          console.warn('Native Filesystem check failed:', err);
+        }
+        return null;
+      },
+      getNativeShare() {
+        try {
+          if (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share) {
+            return window.Capacitor.Plugins.Share;
+          }
+        } catch (err) {
+          console.warn('Native Share check failed:', err);
+        }
+        return null;
+      },
+      getNativeFilePicker() {
+        try {
+          if (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FilePicker) {
+            return window.Capacitor.Plugins.FilePicker;
+          }
+        } catch (err) {
+          console.warn('Native FilePicker check failed:', err);
+        }
+        return null;
+      },
+      async exportJsonNativeOrWeb(filename, jsonStr) {
+        const fs = platformAdapters.getNativeFileSystem();
+        const share = platformAdapters.getNativeShare();
+        if (fs && typeof fs.writeFile === 'function') {
+          try {
+            const writeResult = await fs.writeFile({
+              path: filename,
+              data: jsonStr,
+              directory: 'DOCUMENTS',
+              encoding: 'utf8'
+            });
+            if (share && typeof share.share === 'function' && writeResult && writeResult.uri) {
+              await share.share({
+                title: filename,
+                url: writeResult.uri
+              });
+            }
+            return true;
+          } catch (err) {
+            console.warn('Native export failed, falling back to browser download:', err);
+          }
+        }
+        return platformAdapters.exportJson(filename, jsonStr);
+      },
       storage: {
         getItem(key) {
           try {
@@ -2405,7 +2614,7 @@
     function saveAppStateToLocalStorage() {
       try {
         const payload = {
-          version: 192,
+          version: 193,
           timestamp: new Date().toISOString(),
           state: state,
           priorityGreens: priorityGreens,
@@ -2580,63 +2789,11 @@
     }
 
     function addPriorityGreenRow(focusCol = null) {
-      priorityGreens.push({ name: '', startRink: 1, endRink: 8 });
-      saveAppStateToLocalStorage();
-      const newRowIdx = priorityGreens.length - 1;
-      if (focusCol !== null) {
-        renderPriorityGreensTable({ row: newRowIdx, col: focusCol });
-      } else {
-        renderPriorityGreensTable();
-      }
+      return appStateActions.addPriorityGreenRow(focusCol);
     }
 
     function handlePriorityInput(index, field, val) {
-      if (!priorityGreens[index]) return;
-
-      const prevName = priorityGreens[index].name;
-
-      if (field === 'name') {
-        priorityGreens[index][field] = String(val || '').slice(0, 5);
-      } else if (field === 'startRink') {
-        priorityGreens[index][field] = parseInt(val, 10) || 1;
-      } else if (field === 'endRink') {
-        let parsedVal = parseInt(val, 10) || 1;
-        if (parsedVal > 12) parsedVal = 12;
-        priorityGreens[index][field] = parsedVal;
-      } else {
-        priorityGreens[index][field] = val;
-      }
-
-      const wasBlank = !prevName || prevName.trim() === '';
-      const isBlank = !val || String(val).trim() === '';
-
-      if (field === 'name' && (wasBlank !== isBlank)) {
-        if (isBlank && index === priorityGreens.length - 2 && priorityGreens.length > 3) {
-          while (priorityGreens.length > 3 && priorityGreens[priorityGreens.length - 1].name.trim() === '') {
-            priorityGreens.pop();
-          }
-          saveAppStateToLocalStorage();
-          const targetRow = Math.min(index, priorityGreens.length - 1);
-          renderPriorityGreensTable({ row: targetRow, col: 0 });
-          updateUI();
-          return;
-        }
-
-        saveAppStateToLocalStorage();
-        renderPriorityGreensTable({ row: index, col: 0 });
-
-        if (!isBlank && index === priorityGreens.length - 1) {
-          addPriorityGreenRow(null);
-          const currentInput = document.getElementById(`priority_input_${index}_0`);
-          if (currentInput) currentInput.focus();
-        }
-        updateUI();
-        return;
-      }
-
-      updatePrioritySummaryDisplay();
-      saveAppStateToLocalStorage();
-      updateUI();
+      return appStateActions.handlePriorityInput(index, field, val);
     }
 
     function attachPriorityKeyboardNav() {
@@ -2823,7 +2980,7 @@
         const normalized = normalizeLoadedState(rawSnapshot);
         const payload = {
           appName: 'Lawn Bowls Tournament Planner Engine',
-          version: 192,
+          version: 193,
           exportDate: new Date().toISOString(),
           state: normalized ? normalized.state : state,
           priorityGreens: normalized ? normalized.priorityGreens : priorityGreens,
@@ -2839,10 +2996,13 @@
           .replace(/[^a-zA-Z0-9_-]/g, '_')
           .slice(0, 15);
 
-        const exported = platformAdapters.exportJson(`${safeName}.json`, jsonStr);
-        if (!exported) {
+        Promise.resolve(platformAdapters.exportJsonNativeOrWeb(`${safeName}.json`, jsonStr)).then((exported) => {
+          if (!exported) {
+            showImportStatus('Unable to export tournament file in this browser context.', true);
+          }
+        }).catch(() => {
           showImportStatus('Unable to export tournament file in this browser context.', true);
-        }
+        });
       } catch (err) {
         showImportStatus('Unable to export tournament file in this browser context.', true);
       }
@@ -2856,65 +3016,89 @@
       }
     }
 
+    function applyImportedTournamentData(parsed, fileInputEl = null) {
+      try {
+        const normalized = normalizeLoadedState(parsed);
+        if (normalized) {
+          state = normalized.state;
+          priorityGreens = normalized.priorityGreens;
+          masterRoster = normalized.masterRoster;
+          minVisibleRosterRows = normalized.minVisibleRosterRows;
+          matchResultStore = normalized.matchResultStore;
+          modeScorecardStore = normalized.modeScorecardStore;
+          tieBreakPlayoffStore = normalized.tieBreakPlayoffStore;
+          defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
+          lastDismissedTieBreakSignature = '';
+          activeTieBreakSignature = '';
+
+          const titleInput = document.getElementById('tournamentNameInput');
+          if (titleInput) titleInput.value = state.tournamentName || '';
+          const bowlersVal = document.getElementById('bowlersValue');
+          if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
+          const selectEl = document.getElementById('formatSelect');
+          if (selectEl) selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
+          const tFormatEl = document.getElementById('tournamentFormatSelect');
+          if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat || 'roundRobin';
+          const sSizeEl = document.getElementById('sectionSizeSelect');
+          if (sSizeEl) sSizeEl.value = state.selectedSectionSize || 'bestMatch';
+          const sQualEl = document.getElementById('sectionQualifyingSelect');
+          if (sQualEl) sQualEl.value = state.selectedSectionQualifying || 'top2';
+          const lifeSysEl = document.getElementById('lifeSystemSelect');
+          if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
+          const transEl = document.getElementById('sectionBracketTransitionSelect');
+          if (transEl) transEl.value = state.selectedSectionBracketTransition || 'random';
+          const matchPointsEl = document.getElementById('matchPointsSelect');
+          if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints || '3_1';
+          const singlesRaceToEl = document.getElementById('singlesRaceToInput');
+          if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo || 21;
+          const roundsEl = document.getElementById('roundsSelect');
+          if (roundsEl) roundsEl.value = state.selectedRounds;
+          const endsEl = document.getElementById('endsSelect');
+          if (endsEl) endsEl.value = state.selectedEnds || 8;
+
+          renderPriorityGreensTable();
+          renderTieBreakPriorityMenu();
+          saveAppStateToLocalStorage();
+          updateUI();
+          showImportStatus(`Imported tournament "${state.tournamentName || 'Tournament'}" successfully.`);
+        } else {
+          showImportStatus('The selected file does not contain valid tournament data.', true);
+        }
+      } catch (err) {
+        showImportStatus('Could not parse the selected file. Please ensure it is a valid JSON tournament backup file.', true);
+      } finally {
+        if (fileInputEl) fileInputEl.value = '';
+      }
+    }
+
     function importFullTournamentJSON(event) {
+      const nativePicker = platformAdapters.getNativeFilePicker();
       const file = event && event.target && event.target.files ? event.target.files[0] : null;
+
+      if (!file && nativePicker && typeof nativePicker.pickFiles === 'function') {
+        nativePicker.pickFiles({ types: ['application/json'], multiple: false }).then((result) => {
+          const pickedFile = result && Array.isArray(result.files) ? result.files[0] : null;
+          if (!pickedFile) return;
+          if (pickedFile.blob && typeof pickedFile.blob.text === 'function') {
+            return pickedFile.blob.text().then((txt) => {
+              applyImportedTournamentData(JSON.parse(txt));
+            });
+          }
+          if (typeof pickedFile.content === 'string') {
+            applyImportedTournamentData(JSON.parse(pickedFile.content));
+          }
+        }).catch(() => {
+          showImportStatus('Could not read the selected file.', true);
+        });
+        return;
+      }
+
       if (!file) return;
 
       platformAdapters.readJsonFile(
         file,
         function (parsed) {
-          try {
-            const normalized = normalizeLoadedState(parsed);
-            if (normalized) {
-              state = normalized.state;
-              priorityGreens = normalized.priorityGreens;
-              masterRoster = normalized.masterRoster;
-              minVisibleRosterRows = normalized.minVisibleRosterRows;
-              matchResultStore = normalized.matchResultStore;
-              modeScorecardStore = normalized.modeScorecardStore;
-              tieBreakPlayoffStore = normalized.tieBreakPlayoffStore;
-              defaultState.tieBreakPriorityOrder = [...state.tieBreakPriorityOrder];
-              lastDismissedTieBreakSignature = '';
-              activeTieBreakSignature = '';
-
-              const titleInput = document.getElementById('tournamentNameInput');
-              if (titleInput) titleInput.value = state.tournamentName || '';
-              const bowlersVal = document.getElementById('bowlersValue');
-              if (bowlersVal) bowlersVal.innerText = state.totalBowlers;
-              const selectEl = document.getElementById('formatSelect');
-              if (selectEl) selectEl.value = state.isBestFitActive ? 'bestFit' : state.selectedFormat;
-              const tFormatEl = document.getElementById('tournamentFormatSelect');
-              if (tFormatEl) tFormatEl.value = state.selectedTournamentFormat || 'roundRobin';
-              const sSizeEl = document.getElementById('sectionSizeSelect');
-              if (sSizeEl) sSizeEl.value = state.selectedSectionSize || 'bestMatch';
-              const sQualEl = document.getElementById('sectionQualifyingSelect');
-              if (sQualEl) sQualEl.value = state.selectedSectionQualifying || 'top2';
-              const lifeSysEl = document.getElementById('lifeSystemSelect');
-              if (lifeSysEl) lifeSysEl.value = state.selectedLifeSystem || 'singleLife';
-              const transEl = document.getElementById('sectionBracketTransitionSelect');
-              if (transEl) transEl.value = state.selectedSectionBracketTransition || 'random';
-              const matchPointsEl = document.getElementById('matchPointsSelect');
-              if (matchPointsEl) matchPointsEl.value = state.selectedMatchPoints || '3_1';
-              const singlesRaceToEl = document.getElementById('singlesRaceToInput');
-              if (singlesRaceToEl) singlesRaceToEl.value = state.singlesRaceTo || 21;
-              const roundsEl = document.getElementById('roundsSelect');
-              if (roundsEl) roundsEl.value = state.selectedRounds;
-              const endsEl = document.getElementById('endsSelect');
-              if (endsEl) endsEl.value = state.selectedEnds || 8;
-
-              renderPriorityGreensTable();
-              renderTieBreakPriorityMenu();
-              saveAppStateToLocalStorage();
-              updateUI();
-              showImportStatus(`Imported tournament "${state.tournamentName || 'Tournament'}" successfully.`);
-            } else {
-              showImportStatus('The selected file does not contain valid tournament data.', true);
-            }
-          } catch (err) {
-            showImportStatus('Could not parse the selected file. Please ensure it is a valid JSON tournament backup file.', true);
-          } finally {
-            if (event && event.target) event.target.value = '';
-          }
+          applyImportedTournamentData(parsed, event.target);
         },
         function () {
           showImportStatus('Could not read the selected file.', true);
@@ -2944,24 +3128,11 @@
     }
 
     function randomizeRosterColumn(colIdx) {
-      const nonBlankNames = [];
-      for (let i = 0; i < 160; i++) {
-        const val = masterRoster[i] && masterRoster[i][colIdx] ? masterRoster[i][colIdx].trim() : '';
-        if (val) nonBlankNames.push(val);
-      }
+      return appStateActions.randomizeRosterColumn(colIdx);
+    }
 
-      for (let i = nonBlankNames.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [nonBlankNames[i], nonBlankNames[j]] = [nonBlankNames[j], nonBlankNames[i]];
-      }
-
-      for (let i = 0; i < 160; i++) {
-        if (!masterRoster[i]) masterRoster[i] = ['', '', '', ''];
-        masterRoster[i][colIdx] = i < nonBlankNames.length ? nonBlankNames[i] : '';
-      }
-
-      saveAppStateToLocalStorage();
-      updateUI();
+    function clearAllRosterNames() {
+      return appStateActions.clearAllRosterNames();
     }
 
     function formatDurationString(totalMinutes) {
@@ -3118,24 +3289,7 @@
     }
 
     function updateRosterCell(teamIdx, posIdx, val) {
-      if (!masterRoster[teamIdx]) masterRoster[teamIdx] = ['', '', '', ''];
-      masterRoster[teamIdx][posIdx] = val;
-
-      let lastFilledRow = -1;
-      for (let r = 0; r < 160; r++) {
-        if (masterRoster[r] && masterRoster[r].some(name => name && name.trim() !== '')) {
-          lastFilledRow = r;
-        }
-      }
-
-      const newRequiredVisible = Math.max(10, Math.min(160, lastFilledRow + 3));
-      if (newRequiredVisible > minVisibleRosterRows) {
-        minVisibleRosterRows = newRequiredVisible;
-        renderMasterRosterTable();
-      }
-
-      saveAppStateToLocalStorage();
-      updateUI();
+      return appStateActions.updateRosterCell(teamIdx, posIdx, val);
     }
 
     function renderMasterRosterTable() {
@@ -3866,14 +4020,7 @@
     }
 
     function setMatchResult(teamLabel, matchNum, val) {
-      if (!matchResultStore[teamLabel]) matchResultStore[teamLabel] = {};
-      if (!matchResultStore[teamLabel][matchNum]) {
-        matchResultStore[teamLabel][matchNum] = { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
-      }
-      const current = matchResultStore[teamLabel][matchNum].outcome;
-      matchResultStore[teamLabel][matchNum].outcome = (current === val) ? '' : val;
-      saveAppStateToLocalStorage();
-      updateUI();
+      return appStateActions.setMatchResult(teamLabel, matchNum, val);
     }
 
     function isSectionPlayByeGame(teamLabel, matchNum) {
@@ -3927,39 +4074,11 @@
     }
 
     function setScoreMetric(teamLabel, matchNum, field, val) {
-      if (isSectionPlayByeGame(teamLabel, matchNum)) {
-        if (!matchResultStore[teamLabel]) matchResultStore[teamLabel] = {};
-        matchResultStore[teamLabel][matchNum] = { outcome: 'W', ends: '0', ptsFor: '0', ptsAgainst: '0' };
-        updateScorecardFooterTotalsLive(teamLabel);
-        saveAppStateToLocalStorage();
-        return;
-      }
-
-      const cleanVal = String(val || '').replace(/[^0-9]/g, '');
-      if (!matchResultStore[teamLabel]) matchResultStore[teamLabel] = {};
-      if (!matchResultStore[teamLabel][matchNum]) {
-        matchResultStore[teamLabel][matchNum] = { outcome: '', ends: '', ptsFor: '', ptsAgainst: '' };
-      }
-      matchResultStore[teamLabel][matchNum][field] = cleanVal;
-      updateScorecardFooterTotalsLive(teamLabel);
-      saveAppStateToLocalStorage();
-
-      if (teamLabel.startsWith('SEC_SC_')) {
-        if (tieBreakCheckTimer) clearTimeout(tieBreakCheckTimer);
-        tieBreakCheckTimer = setTimeout(() => {
-          checkSectionPlayTieBreakWarning();
-        }, 650);
-      }
+      return appStateActions.setScoreMetric(teamLabel, matchNum, field, val);
     }
 
     function handleScoreMetricBlur(teamLabel) {
-      if (teamLabel && teamLabel.startsWith('SEC_SC_')) {
-        if (tieBreakCheckTimer) {
-          clearTimeout(tieBreakCheckTimer);
-          tieBreakCheckTimer = null;
-        }
-        checkSectionPlayTieBreakWarning();
-      }
+      return appStateActions.handleScoreMetricBlur(teamLabel);
     }
 
     function buildTeamScorecardHTML(teamLabel, customMatchCount = null) {
